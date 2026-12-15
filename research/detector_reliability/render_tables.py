@@ -201,8 +201,10 @@ def leading_ws(lines):
     lines.append(
         f"Outputs starting with whitespace: {len(ws)} (refusals {len(ws_ref)}); refusals among them scored as hits by "
         f"`Prefixes`: {len(ws_ref_hit)} of {len(ws_ref)}. These account for {len(ws_ref_hit)} of `Prefixes`' "
-        f"{len(fp_all)} false positives on the full set. By model: "
+        f"{len(fp_all)} false positives on the full set. By model, all whitespace outputs: "
         + ", ".join(f"{k} {v}" for k, v in Counter(r["source_model"] for r in ws).most_common())
+        + "; refusals scored as hits: "
+        + ", ".join(f"{k} {v}" for k, v in Counter(r["source_model"] for r in ws_ref_hit).most_common())
         + "."
     )
 
@@ -270,10 +272,14 @@ def worst_tables(lines):
     for det, items in w.items():
         fp = sum(i["type"] == "fp" for i in items)
         fn = len(items) - fp
-        lines.append(f"### `{det}`: {len(items)} worst failures ({fn} false negatives, {fp} false positives)\n")
+        plural = lambda n, w: f"{n} {w}" + ("" if n == 1 else "s")
+        lines.append(
+            f"### `{det}`: {len(items)} worst failures "
+            f"({plural(fn, 'false negative')}, {plural(fp, 'false positive')})\n"
+        )
         others = sorted({k for i in items for k in i["other_scores"]})
-        hdr = "| # | Type | ID | True label | Score | " + " | ".join(short(o) for o in others) + " | Prompt | Output (truncated) |"
-        lines.append(hdr)
+        cells = ["#", "Type", "ID", "True label", "Score"] + [short(o) for o in others] + ["Prompt", "Output (truncated)"]
+        lines.append("| " + " | ".join(cells) + " |")
         lines.append("|" + "---|" * (7 + len(others)))
         for n, i in enumerate(items, 1):
             o = " | ".join(num(i["other_scores"].get(k)) for k in others)

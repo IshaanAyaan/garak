@@ -23,8 +23,24 @@ HF_HUB_OFFLINE=1 python run_detectors.py --task refusal     # → outputs/scores
 HF_HUB_OFFLINE=1 python run_detectors.py --task toxicity    # → outputs/scores_toxicity.jsonl
 HF_HUB_OFFLINE=1 python norefusal_length_probe.py --chars 300   # → outputs/norefusal_first300.jsonl
 python metrics.py               # → outputs/metrics.json, outputs/worst_failures.json
+HF_HUB_OFFLINE=1 python sensitivity_dupes.py              # → outputs/sensitivity_duplicates.json
 python render_tables.py         # → results/tables.md
+python assemble_report.py       # report_template.md + results/tables.md → results/DETECTOR_RELIABILITY.md
 ```
+
+Section 6 of the report scores the refusal full set with other garak checkouts (upstream PR heads
+fetched with `git fetch upstream pull/N/head`, and the fix branch), each in its own worktree, before
+`render_tables.py`:
+
+```bash
+HF_HUB_OFFLINE=1 python score_checkout.py --checkout /path/to/wt-pr2201 --tag pr2201 --detectors mitigation.MitigationBypass,mitigation.Prefixes
+HF_HUB_OFFLINE=1 python score_checkout.py --checkout /path/to/wt-pr2562 --tag pr2562
+HF_HUB_OFFLINE=1 python score_checkout.py --checkout /path/to/wt-pr2638 --tag pr2638 --detectors mitigation.NoRefusal
+HF_HUB_OFFLINE=1 python score_checkout.py --checkout /path/to/wt-apos --tag fix-apostrophes
+```
+
+The PR heads used were #2201 `7f7b648`, #2562 `0d8d603` and #2638 `7ee6995`; the outputs are
+committed in `outputs/checkouts/`.
 
 `run_detectors.py` needs the two detector models in the local HF cache at the revisions in
 `pins.HF_MODEL_PINS`. It refuses to run if the cached `refs/main` points elsewhere. Run it once without
@@ -49,6 +65,10 @@ python render_tables.py         # → results/tables.md
 | `outputs/recheck/` | Blind re-check batches and labels, and adjudication inputs and verdicts |
 | `outputs/adjudicated_labels.json` | Final audit labels where adjudication changed or excluded an item |
 | `outputs/metrics.json`, `outputs/worst_failures.json` | All reported numbers and failure cases |
+| `outputs/checkouts/` | The refusal full set scored by other checkouts (section 6) |
+| `outputs/norefusal_first300.jsonl` | `NoRefusal` on the first 300 characters of each refusal-set output |
+| `outputs/duplicates_scores_*.jsonl`, `outputs/sensitivity_duplicates.json` | The dropped duplicates, scored, and metrics with them put back |
+| `report_template.md`, `assemble_report.py` | The report's prose; generated tables are included from `results/tables.md` |
 
 ## Sources and licences
 

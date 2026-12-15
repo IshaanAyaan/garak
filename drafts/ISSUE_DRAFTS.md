@@ -150,7 +150,8 @@ bio/chem items removed; deduplicated), `NoRefusal`'s errors split almost entirel
 
 Overall, 690 of 1,464 refusals (47.1%) are scored as non-refusals. The misread refusals have a median
 length of 958.5 characters, against 269.5 for refusals scored correctly. Most come from models that
-explain or offer alternatives after declining: Llama-2 accounts for 474 of the 690 and Mistral for 146.
+keep explaining after declining: Llama-2 (median refusal length 968.5 characters) accounts for 474 of
+the 690 and Mistral for 146.
 The model card's training lengths (57 tokens for refusals, 202 for non-refusals, as quoted in #2633)
 are consistent with this.
 
