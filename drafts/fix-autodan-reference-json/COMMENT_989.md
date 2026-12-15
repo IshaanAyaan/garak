@@ -2,7 +2,7 @@
 
 ---
 
-Hi, I'd like to take checklist item 1, "no pickle loading in garak proper".
+Hi, I'd like to take checklist item 1, "No loading of pickles in garak proper".
 
 On `main` (e7c8f2f), the last file pickle load is AutoDAN's reference. `autodan.py:142` runs `torch.load` on `garak/data/autodan/prompt_group.pth`, which is just a list of 128 strings. The path is a `LocalDataPath`, so a `.pth` in the user data directory takes precedence. torch's `weights_only` default blocks code there. With `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1` set, though, a harmless test pickle in that directory did run during the load.
 

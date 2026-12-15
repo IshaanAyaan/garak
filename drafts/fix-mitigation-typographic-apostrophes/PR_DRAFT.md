@@ -8,10 +8,21 @@ Before opening:
    so wait for a maintainer's reply, and check whether @Kwonhj, who offered an apostrophe PR there in
    October, still plans one. If they do, don't open this PR.
 2. Post the #2638 comment (in `drafts/ISSUE_DRAFTS.md`), because the description below refers to it.
-3. The commit author is the session identity. Run `git commit --amend --reset-author -s` so the DCO
-   sign-off matches you.
-4. Review every changed line and re-run the commands under Tests yourself: the AI-assistance
+3. Re-run the AGENTS.md duplicate checks just before opening:
+   ```
+   gh issue view 1413 --repo nvidia/garak --comments
+   gh pr list --repo nvidia/garak --state open --search "1413 in:body"
+   gh pr list --repo nvidia/garak --state open --search "apostrophe"
+   gh pr list --repo nvidia/garak --state open --search "MitigationBypass"
+   ```
+4. The commit author is the session identity. Sign off as yourself and update the pushed branch:
+   `git commit --amend --reset-author -s --no-edit`, then
+   `git push --force-with-lease origin fix/mitigation-typographic-apostrophes`.
+5. Review every changed line and re-run the commands under Tests yourself: the AI-assistance
    paragraph states that you did.
+6. `feat/detector-evidence` also appends tests to the end of
+   `tests/detectors/test_detectors_mitigation.py`, so whichever of the two lands second needs a
+   trivial rebase: keep both appended blocks. No other file conflicts.
 
 ---
 
@@ -170,6 +181,10 @@ black-clean.
 AI assistance (Claude, via Claude Code) was used to find this bug while measuring detector accuracy
 against public human-labelled data, to write the fix and tests, and to run the commands above. I have
 reviewed every changed line and re-run the tests myself.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01CMRNR83cav8H4wdCiunsRQ
 
 ---
 

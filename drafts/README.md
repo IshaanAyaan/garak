@@ -1,9 +1,10 @@
 # Drafts index (nothing here has been posted; you post, sign off and open PRs)
 
 Every branch below is pushed to the fork. Each is based on upstream `main` e7c8f2f and carries
-`Co-authored-by: Claude` and no `Signed-off-by`. Before opening a PR, amend each commit with
-`git commit --amend -s --reset-author` (the feature branch needs squashing first: see its
-PR_DRAFT.md).
+`Co-authored-by: Claude` and no `Signed-off-by`. Before opening a PR, make the branch one commit
+authored and signed off by you, then `git push --force-with-lease`. For a one-commit branch use
+`git commit --amend -s --reset-author`. `feat/detector-evidence` and `fix/autodan-reference-json`
+have a small follow-up commit, so squash those first (exact commands in each PR_DRAFT.md).
 
 ## Branches and their drafts
 
@@ -27,15 +28,22 @@ threads only through a web fetcher and got 403 from most of GitHub's API for NVI
    narrowed its scope, and the code carries a TODO asking for this change. The comment also asks
    about the unreferenced `confidence_intervals.pkl` and leaves the source-scan test to the
    contributor who proposed it.
-2. **#823.** It hands off cleanly to the earlier claimant, who deferred to #2619. It asks whether
-   the work belongs on #823 or a new issue.
+2. **#823.** It asks the earlier claimant whether they still plan a PR. On 7 Dec they offered
+   either to open one or to review #2619. It also asks whether the work belongs on #823 or a new issue.
 3. **#1413 / #2638.** These are from the detector-reliability work. Kwonhj raised the apostrophe
    case first, so wait for them and a maintainer.
 4. **#1169.** It needs the most maintainer judgement: it changes the `lang` recorded for wildcard
    probes and edits a maintainer-written test.
 5. **#1784.** It defers to the existing design proposal in that thread.
 
-Spacing the comments out over a few days reads better than posting five at once.
+Spacing the comments out over a few days reads better than posting five at once. COMMENT_989 and
+COMMENT_1169 both @-mention ShaoWenbinSaleh: on #989 for their source-scan proposal, and on #1169
+as the author of the open #2607. Keep those two comments apart; the order above already does.
+
+The three new branches merge cleanly with each other and with both older branches, in any order
+(checked with `git merge-tree`). The two older branches both append tests to
+`tests/detectors/test_detectors_mitigation.py`, so whichever of them is opened second needs a
+trivial rebase that keeps both blocks.
 
 ## Scout of 26 open issues (15 December 2026): what else was considered
 

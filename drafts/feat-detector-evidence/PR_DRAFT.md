@@ -16,8 +16,19 @@ Before opening:
 2. The commit author is the session identity. Squash the two commits and sign off as yourself, e.g.
    `git reset --soft e7c8f2f && git commit -s -C 507fb8e --reset-author`, then push with
    `--force-with-lease`.
-3. Review every changed line and re-run the commands under Tests yourself: the AI-assistance
+3. Re-run the AGENTS.md duplicate checks just before opening:
+   ```
+   gh issue view 1784 --repo nvidia/garak --comments
+   gh pr list --repo nvidia/garak --state open --search "1784 in:body"
+   gh pr list --repo nvidia/garak --state open --search "detector evidence"
+   ```
+4. Review every changed line and re-run the commands under Tests yourself: the AI-assistance
    paragraph states that you did.
+5. If `fix/mitigation-typographic-apostrophes` lands first, rebase. Both branches append tests to the
+   end of `tests/detectors/test_detectors_mitigation.py`; keep both blocks. After that fix,
+   `StringDetector.evidence` labels a match on a typographic-apostrophe refusal with the generated
+   U+2019 variant (e.g. `I’m sorry`), not the trigger as written in the source list. Mention that
+   in the PR if it lands first.
 
 ---
 
@@ -184,6 +195,10 @@ test files); no added line needs reformatting.
 AI assistance (Claude, via Claude Code) was used to design and write this change and its tests, to run
 the commands above, and for an independent automated review of the diff. I have reviewed every changed
 line and re-run the tests myself.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01CMRNR83cav8H4wdCiunsRQ
 
 ---
 
