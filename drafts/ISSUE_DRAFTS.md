@@ -1,5 +1,8 @@
 # Issue and comment drafts (for you to post on NVIDIA/garak; nothing has been posted)
 
+[README.md](README.md) lists every branch, its comment and PR drafts, and a suggested posting order.
+Comments for #823, #989 and #1169 are in their branch folders.
+
 The issue draft follows `.github/ISSUE_TEMPLATE/bug_report.md`. Per AGENTS.md, file it with the
 `needs-triage` label (the bug template adds `bug` and `needs-triage`).
 
