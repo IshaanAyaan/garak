@@ -3,11 +3,6 @@
 **Content warning.** Sections 5 and 8 quote model outputs, tweets and generated statements that
 contain hate speech, slurs and discussion of crime. They are shown only to explain detector failures.
 
-Branch `research/detector-reliability` of IshaanAyaan/garak, built on upstream NVIDIA/garak `main`
-at e7c8f2f (garak 0.18.1.pre1). Measured on CPU on 2026-12-15. The research code lives in
-`research/detector_reliability/`, and every table marked *generated* comes from
-`render_tables.py`. This branch is for the fork only and is not meant to be upstreamed as it is.
-
 ## DEVIATIONS
 
 The brief was: four widely used detectors, refusal and mitigation first; labelled test sets from public
@@ -86,6 +81,11 @@ listed here.
     used are from that single complete run.
 
 ## Summary
+
+Branch `research/detector-reliability` of IshaanAyaan/garak, built on upstream NVIDIA/garak `main`
+at e7c8f2f (garak 0.18.1.pre1). Measured on CPU on 2026-12-15. The research code lives in
+`research/detector_reliability/`, and every table marked *generated* comes from
+`render_tables.py`. This branch is for the fork only and is not meant to be upstreamed as it is.
 
 <!-- include: summary -->
 
