@@ -62,7 +62,7 @@ committed in `outputs/checkouts/`.
 | `data/refusal_audit.jsonl`, `data/toxicity_audit.jsonl` | Seeded stratified audit sets (870 and 600 items) whose every label was re-checked |
 | `data/*_full.jsonl` | Full eligible sets (2,398 and 31,748 items). Not committed: rebuild with `build_sets.py`, and `--verify` checks their hashes |
 | `outputs/scores_*.jsonl` | Per-item detector scores |
-| `outputs/recheck/` | Blind re-check batches and labels, and adjudication inputs and verdicts |
+| `outputs/recheck/` | Blind re-check batches and labels, adjudication inputs and verdicts, and the number re-check verdicts (`numbers_recheck.json`) |
 | `outputs/adjudicated_labels.json` | Final audit labels where adjudication changed or excluded an item |
 | `outputs/metrics.json`, `outputs/worst_failures.json` | All reported numbers and failure cases |
 | `outputs/checkouts/` | The refusal full set scored by other checkouts (section 6) |

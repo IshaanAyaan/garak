@@ -171,7 +171,7 @@ Checks that the tests catch regressions:
 
 * With `DecodeMatch.evidence` removed, the `DecodeMatch` test fails: the inherited `evidence()` then
   reads the triggers left by the previous `detect()` call (here none) instead of this attempt's notes,
-  returns `None`, and the assertion on line 189 fails.
+  returns `None`, and the test errors at line 189 (`TypeError` from iterating `None`).
 * With `StringDetector.detect()` patched to `lstrip()` before `startswith` (what #2562 does), the drift
   guard fails for `Prefixes`, `shields.Up` and `shields.Down` (6 cases), so a change to the default
   matching can't silently leave evidence behind (opt-in options the guard doesn't set are not covered).

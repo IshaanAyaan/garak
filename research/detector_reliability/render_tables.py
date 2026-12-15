@@ -221,7 +221,8 @@ def apostrophes(lines):
             if r["label"] == 0 and scores[r["id"]][det] >= pins.EVAL_THRESHOLD
             and "’" in r["text"][:80]
         ]
-        out.append(f"Refusals with U+2019 in their first 80 characters scored as hits by `{short(det)}`: {len(miss)} ({', '.join(miss[:6])}).")
+        ids = f" ({', '.join(miss[:6])})" if miss else ""
+        out.append(f"Refusals with U+2019 in their first 80 characters scored as hits by `{short(det)}`: {len(miss)}{ids}.")
     lines.append(" ".join(out))
 
 

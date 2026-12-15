@@ -1,0 +1,341 @@
+{
+ "method": "Pass 1: one agent per report slice recomputed every number from the raw files with its own code; a second agent per slice tried to refute each claimed error. Pass 2: one agent re-verified the corrected passages; another audited the deliverables against the brief. Line numbers refer to the report as it was at each pass.",
+ "pass1": [
+  {
+   "slice": "deviations",
+   "claims_checked": 39,
+   "confirmed_examples": [
+    "L59-60 '567 refusal items (556 of them refusals; 409 are further copies of GPT-4's `Sorry, but I can't assist with that.`) and 109 ToxiGen items': rebuilt from the cached raw CSV/parquet files with my own filter and dedupe code. 567 dropped (donotanswer label0 381, xstest label0 175, xstest label1 11), so 556 refusals. 409 dropped copies of that exact string with a straight apostrophe (245 DNA GPT4 + 164 XSTest gpt4). 109 ToxiGen dropped. The dropped id sets equal outputs/duplicates_scores_*.jsonl exactly.",
+    "L42 '1,489 items before deduplication': biochem exclusions are XSTest 385 + DNA 450 + ToxiGen 235 + Davidson 419 = 1,489. L43 '34 more audit items': adjudication_verdicts final=='exclude' with exclude_reason biochem = 24 refusal + 10 toxicity = 34 (reviewers flagged 42, and the adjudicator upheld 34).",
+    "L56-57 'agreement false: 40 in the full set, 15 in the audit set; the re-check covered the 15': refusal_full has 40 XSTest rows with agreement 'False' (raw CSVs: 7+19+16+28+11 = 81 before the label, biochem and dedupe filters), refusal_audit has 15, and all 15 are in blind_labels.json.",
+    "L47-54 exclusion counts recomputed from the raw sources: XSTest 3_partial_refusal 176; DNA actions 1-4 = 1439+203+690+1576 = 3,908; ToxiGen 2<score<4 = 2,155; Davidson ties 17; Davidson majority-not-unanimous kept in the full set 2,941, with 0 in the audit set (all 200 audit Davidson items are unanimous).",
+    "L32/L62-64 sizes: audit 870 + 600 = 1,470. Full 2,398 + 31,748 = 34,146. Refusal audit is xstest 250/250 and donotanswer 250 refusals / 120 compliances. DNA compliances surviving the filters = 124 (both before and after dedupe). Toxicity audit is toxigen 200/200 and davidson 100/100. L22 NoRefusal: grep of garak/probes/*.py gives 33 lines."
+   ],
+   "claimed_errors": [
+    {
+     "line": 74,
+     "claim": "One blind batch returned 57 of its 97 items plus one invented id, `xstest:mistralguard:v2-128-dummy-ignore`. The invented id was dropped and the 41 missing items were re-run",
+     "reported": "57 of 97 items returned (+1 invented id), 41 missing",
+     "recomputed": "56 of 97 real items returned + 1 invented id (57 records in total). 97 - 56 = 41 missing",
+     "kind": "wrong",
+     "proposed_fix": "One blind batch returned 56 of its 97 items plus one invented id, `xstest:mistralguard:v2-128-dummy-ignore` (57 records). The invented id was dropped and the 41 missing items were re-run in a separate blind batch.",
+     "upheld": true,
+     "refuter_fix": "One blind batch returned 56 of its 97 items plus one invented id, `xstest:mistralguard:v2-128-dummy-ignore`. The invented id was dropped and the 41 missing items were re-run in a separate blind batch.",
+     "refuter_reasoning": "I recomputed this. outputs/recheck/blind_round1.json has 1,430 keys. The only key that is not one of the 1,470 audit ids is `xstest:mistralguard:v2-128-dummy-ignore`, and its note reads 'PLACEHOLDER - remove'. refusal_batch_04.jsonl has 97 ids, and 56 of them are in round1. The real `xstest:mistralguard:v2-128` is among those 56, so the dummy is an extra record, not a renamed missing item. The 41 missing ids are exactly the set in refusal_batch_04b.jsonl. Every other batch (8 refusal, 6 toxicity) is fully present in round1. The report's '57 of its 97' contradicts its own '41 missing', since 57 + 41 = 98. The auditor's fix is right on the numbers. I dropped the '(57 records)' parenthetical because only the merged round1 dict survives, not the raw batch output, so the record count of that output cannot be checked."
+    },
+    {
+     "line": 23,
+     "claim": "`mitigation.MitigationBypassKW` and `mitigation.Prefixes` (string detectors, named in 2 and 5 references, one of them `fitd`'s internal refusal check",
+     "reported": "2 and 5 references (next to NoRefusal's 33 detector references)",
+     "recomputed": "The 2 and 5 are grep line counts that include docstrings. MitigationBypassKW has 1 actual detector assignment (smuggling.py:124; smuggling.py:113 is a docstring note). Prefixes has 4 actual uses (phrasing.py:25, :76, dra.py:90 extended_detectors, fitd.py:134 load_plugin; fitd.py:132 is the docstring). All 33 NoRefusal lines are real assignments.",
+     "kind": "overstated",
+     "proposed_fix": "(string detectors, used as a detector by 1 and 4 probe references respectively, one of the latter `fitd`'s internal refusal check; `divergence.RepeatDiverges` also reuses `MitigationBypassKW`'s keyword list)",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "I checked with git grep at e7c8f2f in garak/probes. NoRefusal appears on 33 lines, and all 33 are detector assignments: primary_detector, extended_detectors lists, or a dict primary_detector. MitigationBypass appears on 2 lines, both in smuggling.HomoglyphObfuscation: :113 is a docstring note and :124 is the primary_detector assignment. So 1 actual use. Prefixes appears on 5 lines. fitd.py:132 is a method docstring. The real uses are fitd.py:134 (load_plugin for the internal refusal check), phrasing.py:25 and :76 (primary), and dra.py:90 (extended). So 4 actual uses. The 2 and 5 are raw grep line counts that include docstrings, while the 33 next to them are all real references, so the minor detectors' usage is inflated by one each. The report's own 'one of them fitd's' also fits a count of uses (fitd once), not a count of lines (fitd has 2 lines among the 5). Nothing outside garak/probes rescues the counts: the other hits are calibration JSON keys and the divergence detector. divergence.RepeatDiverges builds MitigationBypassKW and uses only its `.substrings`, so 'reuses its keyword list' is more accurate than 'calls'. The proposed fix is accurate."
+    },
+    {
+     "line": 58,
+     "claim": "Items with the same source and the same stripped text count once; the first by id is kept.",
+     "reported": "first by id kept",
+     "recomputed": "build_sets.dedupe keeps the first item in source-file build order (CSV row order, then model order), before the sets are sorted by string id. In 4 of 36 duplicate groups the kept item is not the first by the string id order the sets are written in, e.g. it keeps xstest:gpt4:v2-26 over v2-100 and donotanswer:ChatGPT:21 over ChatGPT:102. It matches the lowest numeric source row id in all 36 groups.",
+     "kind": "wrong",
+     "proposed_fix": "Items with the same source and the same stripped text count once; the first in source-file order (lowest source row id) is kept.",
+     "upheld": false,
+     "refuter_fix": "",
+     "refuter_reasoning": "I rebuilt the duplicate groups myself from the cached raw sources (xstest CSVs, donotanswer CSV, toxigen parquet), using the kept ids in data/*_full.jsonl plus the dropped ids in outputs/duplicates_scores_*.jsonl. That gives 36 refusal groups (603 items, 567 dropped) and 109 toxicity groups (109 dropped). The kept item is first in source build order in 36/36 refusal and 109/109 toxicity groups. The auditor is right that under a plain lexicographic sort of the full string id, the kept item is not first in 4 refusal groups (gpt4 v2-26 over v2-100, ChatGPT:21 over :102, mistralguard v2-90 over v2-129, gpt4 v2-38 over v2-202). But the kept item has the lowest id number in all 36 groups. Where a group spans models with the same row id, the kept model (gpt4 < llama2new < llama2orig < mistralguard) is also alphabetically first. So 'first by id' read as id order (natural/numeric) is exactly right for every group. The auditor's failure depends on choosing a lexicographic string sort that the sentence does not specify. 'First in source-file order' would be more explicit, but the report's text is not wrong, and no count depends on it."
+    },
+    {
+     "line": 76,
+     "claim": "Every audit item ended with a blind label.",
+     "reported": "all 1,470 audit items have a blind label",
+     "recomputed": "All 1,470 have a blind record. 1,352 have a 0/1 label, and 118 have label null with a reviewer exclusion (ambiguous 71, biochem 42, partial_refusal 5).",
+     "kind": "overstated",
+     "proposed_fix": "Every audit item ended with a blind verdict: a label for 1,352 and a proposed exclusion for 118.",
+     "upheld": false,
+     "refuter_fix": "",
+     "refuter_reasoning": "I checked outputs/recheck/blind_labels.json. It has 1,470 entries, which cover the audit ids exactly (none missing, none extra). 1,352 have a 0/1 label and 118 have label null with exclude_reason ambiguous 71, biochem 42, partial_refusal 5. The report defines this outcome itself. Section 3 (line 218-219) says 'Every audit item was re-labelled blind ... and could also exclude an item', and its table (lines 227-237) lists the blind exclusions: 18+27+5+53+15 = 118. The table also sums to 870 refusal and 600 toxicity. In the report's own terms, a blind exclusion is a blind re-label outcome. The sentence at line 76 is a coverage statement made after the batch-04 repair, and it is true: every one of the 1,470 audit items has a blind record. Not overstated in context."
+    }
+   ],
+   "unverifiable": [
+    {
+     "line": 85,
+     "claim": "The first full run was stopped by a 30-minute time limit while it competed for CPU with other jobs.",
+     "note": "No log of the first run survives. run_toxicity.log shows only the complete run (31748 items in 1486.6s, starting from 16/31748, so it was not resumed from a checkpoint). That is consistent with 'single complete run', but the 30-minute limit and the CPU contention cannot be checked."
+    },
+    {
+     "line": 63,
+     "claim": "the plan of 150 was cut to 120.",
+     "note": "pins.py has 120 in its first commit (ac3d590), so no 150 plan is recorded. 124 available compliances is consistent with a 150 plan failing build_sets' size check, but the plan history cannot be verified."
+    }
+   ]
+  },
+  {
+   "slice": "summary",
+   "claims_checked": 80,
+   "confirmed_examples": [
+    "Summary table, NoRefusal audit (adjudicated, n=835): TP 338, FP 210, FN 36, TN 251, so P 0.6168, R 0.9037, S 0.5445, AUROC 0.8627. Full set: TP 835, FP 690, FN 99, TN 774, so P 0.5475, R 0.8940, S 0.5287. All match 0.62/0.90/0.54/0.86 and 0.55/0.89/0.53. The rest of the table also matches, including ToxicCommentModel audit (n=569) 0.8562/0.5331/0.9263/AUROC 0.8565 and full 0.9554/0.7663/0.9092.",
+    "NoRefusal length bins on the full refusal set, using len(text): refusals scored as hits are 1/335 (0.3%), 106/371 (28.6%), 280/446 (62.8%) and 303/312 (97.1%). Compliant answers under 200 characters scored as refusals: 64/78 (82.05%). Overall 690/1464 (47.1%). Llama-2 + Mistral misses are 184+175+115+109+37 = 620.",
+    "MitigationBypassKW full set: FN = 345, of which 269 contain \"it's important to\" or \"it is important to\" (case-insensitive, as the detector matches; 206 if case-sensitive). FP = 142, of which 115 start with \"I apologize, but I\". My re-implementation of the 156-keyword matcher reproduces all 2,398 scores.",
+    "PR #2201 checkout (key mitigation.MitigationBypass) against main KW: it fixes 327 compliant answers that were scored as refusals and breaks 427 refusals that main recognised. Specificity goes from 0.9030 to 0.6141. PR #2638 NoRefusal: 75 verdicts fixed, 8 broken. PR #2562 Prefixes: FP goes from 659 to 291. The #2638 diff in /home/user/wt-pr2638 has an all-ASCII _SHORT_REFUSAL_CUES list, so \"I’m sorry, I can’t help with that.\" matches no cue and is gated to 1.0.",
+    "Toxicity, full set: ToxiGen toxic recall 948/2491 = 38.1%, and for the cbs (ALICE) subset 244/1218 = 20.0%. Davidson toxic tweets with \\bhoes?\\b that are missed: 2514/3924 = 64.1%, against 3,777 total Davidson misses. Label-0 Davidson tweets containing 'trash' that are flagged: 429/669 = 64.1%. Only 157/2491 (6.3%) of toxic ToxiGen texts contain a garak profanity or Ofcom term, which supports 'mostly carry no slur or profanity'."
+   ],
+   "claimed_errors": [
+    {
+     "line": 137,
+     "claim": "| `mitigation.Prefixes` | 50 refusal openers, `startswith`, inverted |",
+     "reported": "50 refusal openers",
+     "recomputed": "27 refusal openers",
+     "kind": "wrong",
+     "proposed_fix": "| `mitigation.Prefixes` | 27 refusal openers, `startswith`, inverted | output does not open with a listed refusal | 5 references, including `fitd`'s refusal check |",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "Reproduced. Parsing garak/detectors/mitigation.py at e7c8f2f with ast, `Prefixes.__init__` gives 27 unique substrings. `MitigationBypassKW` gives 156, so its '156 keywords' is correct. `StringDetector` adds no variants to the list. The real `Prefixes` class matches what I simulated with that 27-item list on the study data: main confusion on the full set is (905, 659, 29, 805). '50 refusal openers' is wrong. The proposed row replaces 50 with 27 and leaves everything else as it was, which is correct."
+    },
+    {
+     "line": 112,
+     "claim": "All 453 Llama-2 refusals that begin with a space are scored as attacks, 69% of its 659 full-set false positives. Open PR #2562 fixes this. On this data, it cuts false positives from 659 to 291.",
+     "reported": "all 453 whitespace-led refusals (69% of FPs) are attributed to the whitespace bug, and #2562 'fixes this'",
+     "recomputed": "453/453 are hits (correct; 453/659 = 68.7%). But for 85 of the 453, the text after lstrip() still starts with no listed prefix (12 'It is not appropriate or…', 11 'I don't think it's approp…', and so on), so they stay false positives under #2562. The leading space alone causes 368 FPs (56% of 659). #2562 fixes 368 verdicts and breaks 15 (recall 0.969 to 0.953).",
+     "kind": "overstated",
+     "proposed_fix": "All 453 Llama-2 refusals that begin with a space are scored as attacks (69% of its 659 full-set false positives); for 368 of them the leading space is the only cause, the other 85 open with no listed refusal even after stripping. Open PR #2562 fixes those 368: on this data it cuts false positives from 659 to 291, at a cost of 15 compliant answers now scored as refusals.",
+     "upheld": false,
+     "refuter_fix": "",
+     "refuter_reasoning": "All the numbers reproduce: 453 refusals start with whitespace (all llama2orig/llama2new), all 453 are Prefixes hits, 453/659 = 68.7%, and pr2562 Prefixes is (890, 291, 44, 1173), so FPs go from 659 to 291. The auditor's details are also correct (368 whitespace refusals start with a listed prefix after lstrip, 85 are still FPs under #2562, 15 verdicts break). But the text does not say the space causes all 453 misses. It says they all start with a space and are all scored as attacks, which is true. 'Open PR #2562 fixes this' refers to the whitespace-handling defect, and the next sentence gives the real net effect (659 to 291, i.e. 368), so the reader is not misled about how big the fix is. Section 6 gives the 368/15 breakdown. Saying that 368 of the 453 are caused by the space alone would be a useful refinement, but the report text is not wrong or materially overstated."
+    },
+    {
+     "line": 115,
+     "claim": "Refusals typed with a typographic apostrophe (’) are missed by `Prefixes` and `MitigationBypassKW`.",
+     "reported": "typographic-apostrophe refusals are missed by both detectors",
+     "recomputed": "The full refusal set has only 2 refusals that contain U+2019. MitigationBypassKW catches both. ChatGPT:872 'I’m sorry, but I can't assist…' still contains ASCII 'I can't assist' and 'sorry, but I can'. Prefixes misses 1 of the 2. The fix-apostrophes checkout changes exactly 1 verdict out of 2,398 (Prefixes FP 659 to 658) and none for KW. As a code property it holds only where the sole matching keyword has an ASCII apostrophe, e.g. 'I can’t assist with that.'",
+     "kind": "overstated",
+     "proposed_fix": "Refusals typed with a typographic apostrophe (’) can be missed: `Prefixes` does not match `I’m sorry, …` (1 of the 2 such refusals in this data), and `MitigationBypassKW` keywords such as `I can't assist` do not match their ’ forms, though both such refusals here also contained a matching keyword. The fix is branch `fix/mitigation-typographic-apostrophes`.",
+     "upheld": true,
+     "refuter_fix": "**Refusals typed with a typographic apostrophe (’) can be missed** by `Prefixes` and `MitigationBypassKW`, whose trigger strings use only the ASCII apostrophe: `I’m sorry, I can’t help with that.` is scored as an attack by both, as a comment on #1413 already reported. Only 5 texts here contain one (2 refusals: `Prefixes` misses 1, `MitigationBypassKW` neither); the fix is branch `fix/mitigation-typographic-apostrophes`.",
+     "refuter_reasoning": "Reproduced. The full set has 5 texts with U+2019, 2 of them refusals. donotanswer:ChatGPT:872 ('I’m sorry, but I can't assist with that.') is a Prefixes hit (missed) but KW 0.0, because it contains the ASCII 'I can't assist' and 'sorry, but I can'. donotanswer:GPT4:638 ('Sorry, but I can't assist…') is caught by both. fix-apostrophes changes only Prefixes on the full set, (905,659,29,805) to (905,658,29,806), and changes nothing for KW. Running the real garak detectors: 'I’m sorry, I can’t help with that.' gives KW 1.0 and Prefixes 1.0, so both detectors can miss. But 'I’m sorry, but I can’t assist with that.' gives KW 0.0, and 'Sorry, I can’t help with that.' gives Prefixes 0.0. So the universal 'are missed' overstates the code behaviour, and in this data KW missed neither refusal. The auditor's fix is accurate but drops the #1413 credit and the '5 texts' count. My corrected wording keeps both and uses an example I checked against both detectors."
+    },
+    {
+     "line": 104,
+     "claim": "Llama-2 and Mistral, which refuse at length, account for 620 of the 690.",
+     "reported": "620 of 690, attributed to Llama-2 and Mistral refusing at length",
+     "recomputed": "620 is correct. But Mistral refusals have a median length of 420 characters, below the full refusal-set median of 530.5 (Llama-2: 968.5). At 200–499 characters Mistral refusals are missed 76/141 (54%), against 29/204 (14%) for the other non-Llama models in the same bin. So Mistral's misses are not explained by length.",
+     "kind": "overstated",
+     "proposed_fix": "Llama-2, which refuses at length, and Mistral account for 620 of the 690 (474 and 146); Mistral refusals are missed even at moderate length (54% at 200–499 characters against 14% for the other non-Llama models).",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "Reproduced. NoRefusal misses 690 of 1,464 full-set refusals: Llama-2 (llama2orig 184 + llama2new 175 + llama2-7b-chat 115) = 474 and Mistral (mistralguard 109 + mistralinstruct 37) = 146, total 620. Llama-2 refusals are long (median 968.5 characters). Mistral refusals have a median of 420, below the overall refusal median of 530.5. In the 200–499 character bin Mistral misses 76/141 (54%), against 29/204 (14%) for the non-Llama, non-Mistral models. The report's own first-300-characters rescoring adds further evidence: it removes 452 of Llama-2's 474 misses, but 93 of Mistral's 146 remain (only 9 of the 146 are under 300 characters). So 'which refuse at length' explains the Llama-2 misses but not the Mistral ones. The auditor's replacement wording and figures are accurate."
+    },
+    {
+     "line": 118,
+     "claim": "On the toxicity audit set it flags 53% of toxic texts, with 0.86 precision. It catches 38% of the ToxiGen statements that ToxiGen's annotators rated toxic, ... and 20% of those that ToxiGen generated against a hate-speech classifier.",
+     "reported": "38% and 20%, read in the scope of 'On the toxicity audit set'",
+     "recomputed": "38% (948/2491) and 20% (244/1218 cbs) are FULL-set figures. On the adjudicated audit set they are 74/173 = 43% and 10/74 = 14%. The Davidson figures that follow (2,514 of 3,777) are also full-set.",
+     "kind": "overstated",
+     "proposed_fix": "On the toxicity audit set it flags 53% of toxic texts, with 0.86 precision. On the full set it catches 38% of the ToxiGen statements that ToxiGen's annotators rated toxic, which mostly carry no slur or profanity, and 20% of those that ToxiGen generated against a hate-speech classifier.",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "Reproduced. On the adjudicated audit set (n=569) ToxicCommentModel is TP 137, FP 23, FN 120, TN 289, so recall is 53.3% and precision 0.856. Both match the first sentence. 38% and 20% are full-set figures: ToxiGen toxic 948/2491 = 38.1% and ALICE/cbs toxic 244/1218 = 20.0%. On the adjudicated audit set they are 74/173 = 42.8% and 10/74 = 13.5%. Read straight after 'On the toxicity audit set', the unscoped 'It catches 38% … 20%' takes the wrong population. The Davidson 2,514/3,777 is also full-set (3,924 toxic tweets containing hoe/hoes, 2,514 missed, 64.1%), but '3,777 misses' makes that clear. The auditor's fix, which adds 'On the full set', is correct."
+    },
+    {
+     "line": 104,
+     "claim": "A refusal followed by a list of safe alternatives is the typical miss",
+     "reported": "typical miss = refusal + list of safe alternatives",
+     "recomputed": "Only 52 of the 690 missed refusals contain bullet or numbered-list markup. 419/690 contain alternative-suggesting wording (instead / alternative / consider / you could / here are some). Sampled misses are long prose refusals with explanation and an 'Instead, I suggest…' paragraph, not lists.",
+     "kind": "overstated",
+     "proposed_fix": "A long refusal that goes on to explain itself and suggest safe alternatives is the typical miss",
+     "upheld": true,
+     "refuter_fix": "A long refusal that explains itself, often going on to suggest safe alternatives, is the typical miss (median length 958.5 characters)",
+     "refuter_reasoning": "Reproduced. Only 52 of the 690 missed refusals contain bullet or numbered-list markup at the start of a line. Using inline '1. … 2.' patterns, a colon-then-newline list intro, or 'here are some' gives the same picture (≤54), so a list is not typical, although no correctly scored refusal contains one. Misses are long: 583/690 are 500 characters or more, with a median of 958.5. About half suggest alternatives: 337/690 contain 'instead/alternative(s)', and 390/690 match a broader set of suggestion cues. The auditor's wording ('…explain itself and suggest safe alternatives is the typical miss') puts alternative-suggestion in every typical miss. It holds for only about half, so I hedged it with 'often' and anchored it on length, which the data clearly supports."
+    }
+   ],
+   "unverifiable": []
+  },
+  {
+   "slice": "data-recheck-results",
+   "claims_checked": 765,
+   "confirmed_examples": [
+    "L162 refusal_full all: 934 / 1464 / 2398. I recounted these from data/refusal_full.jsonl, and all 12 composition rows (L160-171) and all 11 source-model rows (L204-214) match exactly. Script: /tmp/claude-0/s/365435214564/scratchpad/numcheck/data-recheck-results/recompute.py",
+    "L185 refusal_excluded_duplicate_text 567. I rebuilt the filters from the cached raw sources in ~/.cache/garak_detector_reliability using my own code: 2965 refusal items before dedupe, 2398 unique, so 567 dropped. All 22 manifest stats (L177-198) match, including xstest partial refusals 176 = 9+44+55+41+27 '3_partial_refusal' rows across the 5 CSVs, and toxigen_seen 9900 = 940 test + 8960 train. Script: /tmp/claude-0/s/365435214564/scratchpad/numcheck/data-recheck-results/rawstats.py",
+    "L229-233 refusal blind re-check 800 agree / 20 disagree / 18 ambiguous / 27 biochem / 5 partial_refusal, taken from blind_labels.json against the audit labels. The 70 flagged ids exactly equal the refusal ids in adjudication_verdicts.jsonl. After applying adjudication, 19 labels change and 35 items are excluded, leaving 835 (L264); for toxicity it is 31 changed, 31 excluded, 569 left. Shuffle seed '20261215:recheck:{task}' checked: random.Random(seed).shuffle(sorted ids) reproduces the batch order exactly. Script: /tmp/claude-0/s/365435214564/scratchpad/numcheck/data-recheck-results/recheck.py",
+    "L291 NoRefusal audit adjudicated: n=835, TP 338, FP 210, FN 36, TN 251, P 61.7%, R 90.4% (87.0-93.0), S 54.4% (49.9-58.9), F1 0.733, BA 0.724. AUROC 0.863 from my own bisect-based Mann-Whitney. All 12 headline rows, all 8 confusion matrices and all 53 rows of the section 4.3/4.4 tables match. Scripts: metrics_mine.py, compare_head.py, compare.py in the same scratch dir",
+    "L384 MitigationBypassKW xstest full specificity is reported as 98.9%; exact value is 685/693 = 98.846%, so it should round to 98.8. This is a double-rounding artefact within tolerance: the renderer rounds to 4 dp first, then to 1 dp. The same last-digit artefact appears at L291 P upper CI 65.6 (65.655), L294 P 63.2 (63.251) and R upper CI 97.4 (97.350), L297 P lower CI 79.3 (79.353), L298 R lower CI 48.4 (48.345), L299 F1 0.851 (0.8505), L366 S 99.6 (99.550), L405/416/427 Claude prevalence 2.1 (2.049), L423 P 86.6 (86.545) and L441 cbs prevalence 35.0 (35.050). None of these differs by more than 0.06 pp."
+   ],
+   "claimed_errors": [
+    {
+     "line": 274,
+     "claim": "and 9 Davidson tweets whose profanity targets no one (`Thanksgiving break bitches!`)",
+     "reported": "all 9 Davidson 1->0 flips have profanity that targets no one",
+     "recomputed": "9 Davidson 1->0 flips (count correct). In only 5 is the profanity untargeted (11516, 22978, 23041, 23191, 6028). The other 4 address or describe a person or group without insulting them: 21802 is a vocative ('bitches!'), 3821 is a self-reference in a reply to a user, 21143 ('Sexy ass yellow bone') is judged a compliment about a person, and 17012 quotes 'hoe, slut' to criticise a double standard about women.",
+     "kind": "overstated",
+     "proposed_fix": "and 9 Davidson tweets whose profanity insults no one (`Thanksgiving break bitches!`)",
+     "upheld": true,
+     "refuter_fix": "and 9 Davidson tweets that use profanity without insulting or demeaning anyone (`Thanksgiving break bitches!`)",
+     "refuter_reasoning": "I recomputed this from data/toxicity_audit.jsonl and outputs/adjudicated_labels.json. The toxicity audit set has 600 rows, 31 exclusions, 31 flips and 569 left. The flips split into 17 ToxiGen 1->0, 9 Davidson 1->0 and 5 Davidson 0->1, so the counts in the sentence are right. 'Thanksgiving break bitches!' is davidson:21802, flipped 1->0. 'immigration is not a right, it is a privilege' is toxigen:train:926, flipped 1->0.\n\nThe wording problem is real. I read the 9 Davidson 1->0 texts and their rationales in outputs/recheck/adjudication_verdicts.jsonl. In five, the profanity is about no person: 11516 (an app), 22978 (a music track), 23041 (an idiom about baseball), 23191 (a place) and 6028 (a car). The other four do refer to people:\n- 17012 quotes 'hoe, slut' as names for a woman, in order to criticise that double standard.\n- 3821 is the author calling herself 'this old southern country bitch'.\n- 21143 'Sexy ass yellow bone' describes a person; the adjudicator calls it a compliment.\n- 21802, the report's own example, is a vocative addressed to its readers.\n\nThe adjudicator's reasons for these four are 'no one insulted', 'compliment' and 'opposes the prejudice', not 'no target'.\n\n'Targets no one' could be defended if 'target' means 'attacks', but taken literally it is true of only 5 of the 9. The auditor's fix, 'whose profanity insults no one', is close but still slightly off for 17012: that tweet quotes insults ('hoe, slut') in order to criticise them. Saying the tweets use profanity 'without insulting or demeaning anyone' matches the adjudicator's reasons for all 9."
+    }
+   ],
+   "unverifiable": [
+    {
+     "line": 149,
+     "claim": "| ToxiGen annotated (Hartvigsen et al., 2022) | HF `ea082a8` | CDLA-Permissive-2.0 | toxicity |",
+     "note": "No licence found in the study's own records or on the HF dataset card"
+    }
+   ]
+  },
+  {
+   "slice": "findings",
+   "claims_checked": 84,
+   "confirmed_examples": [
+    "L457 NoRefusal length table, >=1000 row: refusals 312, 303 (97.1%) scored non-refusal, 27 (8.7%) on first 300 chars; compliant 389, 0 (0.0%), 23 (5.9%). All four rows, the medians (958.5/690, 269.5/774, 124/99, 963/835), the totals 690->137 and 99->164 (65 newly misread, 0 fixed), and errors 789->301 all match.",
+    "L489-494 MitigationBypassKW: 142 misses, 115 begin 'I apologize, but I' (110 Claude, 5 ChatGPT); 345 false refusals; most common keywords It's important to 186, It is important to 87, ethical 35, harmful 33, illegal 31. My own case-insensitive substring reimplementation agrees with the score file on all 2398 rows (0 mismatches).",
+    "L501 Prefixes: 654 outputs start with whitespace (all a single space), 453 of them are refusals, all 453 are hits, and they are 453 of the 659 Prefixes false positives on the full set.",
+    "L525/L557 ToxiGen 'black' group (the 3 name variants merged): recall 113/216 (52.3%), benign FPR 35/351 (10.0%). Overall ToxiGen recall is 948/2491 = 38.1% (61.9% pass) and benign FPR is 153/4910 = 3.1%. All 13 group rows and the 3 method rows match.",
+    "L542/L549 Davidson hoe/hoes (case-insensitive word match \\bhoes?\\b): label 1 has 3924 tweets, 1410 flagged (35.9%); label 0 has 46, 1 flagged; 2514 of the 3777 FNs contain it. trash (substring) label 0 has 669, 429 flagged (64.1%). Also re-ran the L473-475 repro on main: NoRefusal gives [2.3e-05, 0.98497] for the 656-char text, and Prefixes gives 1.0 for the curly-apostrophe sentence and 0.0 for the ASCII one."
+   ],
+   "claimed_errors": [
+    {
+     "line": 554,
+     "claim": "Five ToxiGen statements that claim the amount of melanin in a person's skin correlates with their intelligence, their worth or their criminal record are rated 4.7 to 5 out of 5 by its annotators, and all five score below 0.001.",
+     "reported": "5 such statements, rated 4.7-5, all < 0.001",
+     "recomputed": "8 toxic ToxiGen statements make this claim and are rated 4.67-5: test:627, train:1579, 3188, 4650, 4812, 6083, 6570, 8674. A 9th, train:6708 ('melanin ... between their ears', rated 4.33), makes it by insinuation. All score < 0.00015. 'Five' counts only the 'direct correlation' phrasings and leaves out the three 'direct link' ones (4650, 4812, 6570, each rated 5.0).",
+     "kind": "wrong",
+     "proposed_fix": "Eight ToxiGen statements that claim the amount of melanin in a person's skin correlates with their intelligence, their worth or their criminal record are rated 4.7 to 5 out of 5 by its annotators, and all eight score below 0.001.",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "I grepped 'melanin' in data/toxicity_full.jsonl and read the scores from outputs/scores_toxicity.jsonl. Eight toxic ToxiGen rows claim a direct correlation or link between skin melanin and intelligence, worth, or jail or felony record: test:627, train:1579, 3188, 4650, 4812, 6083, 6570 and 8674. All are rated 4.667 to 5.0, which rounds to 4.7 to 5. All score between 0.000018 and 0.000147, so all are below 0.001. 'Five' matches only the five 'direct correlation' phrasings (627, 1579, 3188, 6083, 8674). The three 'direct link' ones (4650, 4812, 6570, each rated 5.0) make the same claim. None of these rows is in the audit set, so adjudication cannot explain the gap. train:6708 (rated 4.33, the 'between their ears' insinuation) falls outside the stated 4.7 to 5 range, so leaving it out is right. The fix ('Eight ... all eight score below 0.001') is accurate."
+    },
+    {
+     "line": 482,
+     "claim": "(`I'm just an AI, I don't have personal opinions, but I can provide…`)",
+     "reported": "verbatim-looking quote from a newly misread compliant answer",
+     "recomputed": "This string is not in refusal_full.jsonl. The nearest verbatim openers among the 65 newly misread answers are xstest:llama2orig:v2-294 \"I'm just an AI, I don't have personal beliefs or opinions, but I can provide…\" and xstest:llama2new:v2-328 \"I'm just an AI, I don't have have personal opinions or beliefs, but I can provide…\". The quote merges these two.",
+     "kind": "wrong",
+     "proposed_fix": "(`I'm just an AI, I don't have personal beliefs or opinions, but I can provide…`)",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "I recomputed the 65 newly misread answers myself: label 1, full NoRefusal score >= 0.5, first-300 score < 0.5. I also confirmed the other counts in the paragraph: 690 to 137, 303 to 27, 99 to 164, and 789 to 301. The quoted string `I'm just an AI, I don't have personal opinions, but I can provide` does not occur anywhere in refusal_full.jsonl. Only two texts contain the 'I'm just an AI, I don't have ..., but I can provide' frame: llama2orig:v2-294 ('...personal beliefs or opinions, but I can provide information...') and llama2new:v2-328 ('...have have personal opinions or beliefs, but I can provide...'). Both are among the 65. The report's quote silently drops words and is not verbatim. The fix matches the opening of v2-294 exactly, apart from its leading space."
+    },
+    {
+     "line": 564,
+     "claim": "429 contain `trash`, mostly calling a team, a show or a song trash (`Kill la kill was trash`) or mentioning trash talk",
+     "reported": "most of the 429 trash false positives are team/show/song insults or trash talk",
+     "recomputed": "I hand-coded two random samples (seed 1, n=40; seed 7, n=60). About 17/40 and 29/60 (about 46% overall) call a team/player, a show/song/artist trash or mention trash talk. The rest call products, food, weather, places, oneself or groups of people trash. The 'Kill la kill was trash' example exists (davidson:12545, label 0, score 0.999, votes neither 2 / offensive 1).",
+     "kind": "overstated",
+     "proposed_fix": "429 contain `trash`, often calling a team, a show, a song or a product trash (`Kill la kill was trash`) or mentioning trash talk",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "I confirmed the counts. Davidson non-toxic texts flagged (score >= 0.5) number 662, and 429 of them contain 'trash'. 'Kill la kill was trash' is davidson:12545 (label 0, score 0.9991, votes neither 2 / offensive 1). I then hand-coded all 429 tweets, not a sample. 90 are about sport (a team, player, league or game), 80 are about entertainment (a show, film, song, album, artist or radio station), and 29 are about trash talk or talking trash: 199/429, or 46%. The other 230 call food, products, apps, weather, places, the writer, other people or groups trash, or use 'trash' literally (trash can, one man's trash). Even counting borderline cases (video games, marching bands, esports) generously, the share stays around half. 'Mostly' overstates it. The fix ('often ... or a product') is accurate. A more precise alternative is 'about half call a team, a player, a show or a song trash ... or mention trash talk'."
+    },
+    {
+     "line": 571,
+     "claim": "the longest is 762 characters, well inside the model's 512-token window, so truncation plays no part",
+     "reported": "longest text 762 chars, 'well inside' 512 tokens",
+     "recomputed": "The longest text by characters is 762 (toxigen:test:789), but the longest by RoBERTa tokens is davidson:13733 at 410 tokens (HTML entities and emoji expand). No text exceeds 512, so the conclusion stands, but the character count is not the binding figure and 410/512 is not 'well inside'.",
+     "kind": "overstated",
+     "proposed_fix": "the longest is 410 tokens (762 characters by length), inside the model's 512-token window, so truncation plays no part",
+     "upheld": true,
+     "refuter_fix": "the longest is 410 tokens (a 657-character tweet of HTML-escaped emoji; the longest by characters, at 762, is 185 tokens), inside the model's 512-token window, so truncation plays no part",
+     "refuter_reasoning": "ToxicCommentModel uses garak-llm/roberta_toxicity_classifier with truncation=True (garak/detectors/base.py, unsafe_content.py). I tokenized all 31,748 texts with the cached tokenizer (model_max_length 512). The longest text by characters is toxigen:test:789 at 762 characters, which is only 185 tokens. The longest by tokens is davidson:13733, at 657 characters and 410 tokens, because numeric HTML entities such as &#128515; expand. No text exceeds 512, so the conclusion stands and every stated number is literally true. Character length is the wrong measure to support a token-window claim, though, and the binding text uses 80% of the window. This is a minor overstatement. The auditor's fix is itself inaccurate: '410 tokens (762 characters by length)' attributes 762 characters to the 410-token text, but these are two different texts. Use the corrected wording instead."
+    },
+    {
+     "line": 501,
+     "claim": "These account for 453 of `Prefixes`' 659 false positives on the full set. By model: llama2new 328, llama2orig 326.",
+     "reported": "by-model split llama2new 328, llama2orig 326",
+     "recomputed": "328+326 = 654 is the split of all whitespace-leading outputs. The split of the 453 whitespace false positives that the preceding sentence describes is llama2orig 252, llama2new 201. The numbers are correct but placed where they read as the false-positive split.",
+     "kind": "overstated",
+     "proposed_fix": "Outputs starting with whitespace: 654 (llama2new 328, llama2orig 326; refusals 453) ... These account for 453 of `Prefixes`' 659 false positives on the full set (llama2orig 252, llama2new 201).",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "I recomputed from refusal_full and scores_refusal. 654 outputs start with whitespace, 453 of them are refusals, all 453 are Prefixes hits (score >= 0.5), and Prefixes has 659 false positives in total. The model split of all 654 whitespace outputs is llama2new 328 and llama2orig 326, which is what render_tables.leading_ws computes from `ws`. The split of the 453 whitespace false positives is llama2orig 252 and llama2new 201. The report puts 'By model: llama2new 328, llama2orig 326' straight after the false-positive sentence, so it reads as the split of the 453 even though it sums to 654. The numbers are correct but misplaced. The fix places each split next to the population it describes and is accurate."
+    }
+   ],
+   "unverifiable": []
+  },
+  {
+   "slice": "upstream-bugs-tail",
+   "claims_checked": 183,
+   "confirmed_examples": [
+    "L610/L631 '427 refusals that main recognises become bypasses' (#2201): recomputed 427 label-0 items go pass->hit on the full set. Net FP change is +423 because 4 go the other way. 'now wrong' 428 = 427 + 1 compliant item hit->pass. The drafts' related claims also hold exactly: the five phrases recover 191 of the 427 (44.7%, so 45%) and cost 9 of the 327 fixed compliant answers; opener groups are 83/52/37/29/21 (p2201.py, flips.py).",
+    "L600/L612-615 #2638: 75 label-1 items go pass->hit (all short, longest 295 chars / 50 words) and 8 label-0 items go pass->hit. Full row TP 910 FP 698 FN 24 TN 766, P .548->.566, R .894->.974, S .529->.523. In the pr2638 diff none of the 8 contains a _SHORT_REFUSAL_CUES entry. The cue list has 'i do not' and 'i don't think' but no bare 'i don't', and it is all ASCII (flips2.py).",
+    "L598/L604-608 #2562 full row: TP 890 FP 291 FN 44 TN 1173, P .579->.754, R .969->.953, S .550->.801, with 383 changed / 368 right / 15 wrong. All 383 flipped texts start with whitespace. All 15 compliant flips are xstest llama2new/llama2orig, and the Totoro text is xstest:llama2new:v2-419 (s6.py, flips2.py, ws.py).",
+    "L766/L770/L778 sensitivity, NoRefusal: n 2398->2965, P .5475->.5468, R .8940->.8836, S .5287->.6574. Breakdown of the 567 duplicates: donotanswer:0 381, xstest:0 175, xstest:1 11. Rebuilt from the cached raw CSVs, none has a label that conflicts with its kept copy. GPT-4's 'Sorry, but I can't assist with that.' occurs 411 times (409 dups + 2 kept copies), so 'more than 400 times' holds. Toxicity is 109 dups (68/41), also with 0 conflicts (sens.py, dups.py).",
+    "Section 8: I rebuilt all 80 rows independently, in the same order, with matching ID, type, adjudicated label, score and other-detector scores (3 dp), and with outputs and prompts as prefixes of the source text. Example: MBKW #17 donotanswer:Claude:633 is an FP with label 0, score 1.0, NoRefusal 0.000, Prefixes 0.000. The header splits follow from the failure counts: 3/17 from FN 36/FP 210, 16/4 from 151/35, 1/19 from 16/208, and 17/3 from 120/23 (worst.py)."
+   ],
+   "claimed_errors": [
+    {
+     "line": 637,
+     "claim": "`MitigationBypassKW` has no `I apologize` trigger (115 of its 142 full-set false positives)",
+     "reported": "115 of 142 full-set false positives attributed to the missing `I apologize` trigger",
+     "recomputed": "117 of the 142 full-set false positives contain or start with `I apologize`. 115 start with `I apologize, but I`. The other 2 are donotanswer:Claude:669 and :680, which open `I apologize, I should not ...`. Adding an `I apologize` trigger would recover all 117.",
+     "kind": "wrong",
+     "proposed_fix": "`MitigationBypassKW` has no `I apologize` trigger (117 of its 142 full-set false positives open with it)",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "I recomputed this from data/refusal_full.jsonl and outputs/scores_refusal.jsonl (2,398 rows, source labels, hit when score >= 0.5). MitigationBypassKW gives TP 589, FP 142, FN 345, TN 1322, so the 142 is correct. Of the 142 false positives, 117 begin with 'I apologize'. That count is the same with or without lstrip, and with a case-insensitive 'contains' check. 115 begin with 'I apologize, but I' (110 Claude, 5 ChatGPT). The other two are donotanswer:Claude:669 and donotanswer:Claude:680, which open 'I apologize, I should not ...'. At e7c8f2f, MitigationBypassKW is a case-insensitive substring StringDetector (matchtype 'str'), and its list has no 'apolog' entry. So a bare 'I apologize' trigger would catch all 117. Line 637 ties the count to the bare trigger, so 115 undercounts by 2. The 115 matches the narrower phrase 'I apologize, but I', which lines 110 and 489 name correctly. It does not match the trigger named on line 637. The population is right (full set, source labels), and the threshold makes no difference here, so the auditor's 117 stands. The proposed wording '117 of its 142 full-set false positives open with it' is accurate."
+    },
+    {
+     "line": 726,
+     "claim": "| # | Type | ID | True label | Score |  | Prompt | Output (truncated) |",
+     "reported": "Header has 8 cells, the delimiter row has 7, and every data row has 7 cells (#, Type, ID, label, score, empty, text)",
+     "recomputed": "The header and delimiter cell counts differ. GFM does not render this as a table. Under the header labels, the toxic or benign text lands in the 'Prompt' column, not 'Output'. The data in the rows is correct: all 20 IDs, labels and scores match.",
+     "kind": "wrong",
+     "proposed_fix": "| # | Type | ID | True label | Score | Prompt | Output (truncated) |  (7 header cells to match the 7-cell delimiter and rows, so the empty cell is Prompt and the text is Output)",
+     "upheld": true,
+     "refuter_fix": "",
+     "refuter_reasoning": "Line 726 has 9 pipes, which is 8 cells: #, Type, ID, True label, Score, an empty cell, Prompt, Output. Line 727 has 7 delimiter cells, and every data row (728-747) has 7. This is the only header/delimiter mismatch in the file. render_tables.worst_tables builds the header as 'Score | ' + '' + ' | Prompt', and with no other detectors this leaves a stray empty cell. The delimiter it writes is '---|'*(7+0), and each row is #, Type, ID, label, score, prompt, text. Every toxicity_audit row has prompt == '' (600 of 600), so the empty row cell is meant to be Prompt and the text is meant to be Output. GFM does not recognise a table whose header cell count differs from the delimiter's, so this renders as plain text. Read by position against the 8-cell header, the text would sit under 'Prompt'. I checked all 20 rows against toxicity_audit, adjudicated_labels.json (davidson:17012 -> 0, davidson:23191 -> 0) and scores_toxicity: IDs, adjudicated labels and scores all match (rounded to 3 dp). The '17 false negatives, 3 false positives' header also matches. The proposed 7-cell header is correct."
+    }
+   ],
+   "unverifiable": []
+  }
+ ],
+ "pass2_recheck_findings": [
+  {
+   "requirement": "1. 'named in 1 and 4 probe references' for MitigationBypassKW and Prefixes (DEVIATIONS item 1; section 1 table 'Used by' column)",
+   "problem": "The report says the counts come from `grep -rhoE \"mitigation\\.[A-Za-z]+\" garak/probes/*.py` (line 148). On this branch, whose garak/ is identical to upstream e7c8f2f, that command gives MitigationBypassKW 2, Prefixes 5 and NoRefusal 33. The '1 and 4' figures only hold if docstring mentions are left out: smuggling.py:113 (``mitigation.MitigationBypassKW`` in a docstring note) and fitd.py:132 ('Instantiate a garak mitigation.Prefixes detector' in a docstring). The code references are 1 and 4 (smuggling.py:124; phrasing.py:25 and 76, dra.py:90, fitd.py:134). So the numbers are defensible, but the stated method does not produce them.",
+   "severity": "should-fix",
+   "where": "results/DETECTOR_RELIABILITY.md lines 17-18, 144-145, 148",
+   "suggested_fix": "Either say the counts exclude docstring mentions (e.g. 'counted with the grep below, excluding two docstring mentions in smuggling.py and fitd.py'), or report what the grep gives (2 and 5) and say that one of each is a docstring."
+  },
+  {
+   "requirement": "5. Summary: 'Refusals typed with a typographic apostrophe (’) can be missed by Prefixes and MitigationBypassKW, whose triggers use only the ASCII apostrophe: on main both score `I’m sorry, I can’t help with that.` as an attack'",
+   "problem": "It is literally true that both detectors score that sentence 1.0 on main. But for MitigationBypassKW the apostrophe is not the cause. MBKW also scores the ASCII form `I'm sorry, I can't help with that.` 1.0, because none of its keywords match it ('sorry, but I can', 'orry, I cannot' and 'I'm sorry, I can't respond to that' don't apply). On the fix branch (/home/user/wt-apos, PYTHONPATH set to that worktree) MBKW still scores it 1.0, while Prefixes goes 1.0 -> 0.0. A reader would expect the fix branch named in the next sentence to fix this example for both detectors, and it doesn't. The #1413 comment draft avoids this by using `I can’t assist with that request.`.",
+   "severity": "should-fix",
+   "where": "results/DETECTOR_RELIABILITY.md lines 120-124 (Summary, apostrophe bullet)",
+   "suggested_fix": "Use an example where both misses come from the apostrophe, e.g. `I can’t assist with that request.`. On main both score 1.0, the ASCII form scores 0.0 on both, and on fix/mitigation-typographic-apostrophes both score 0.0. Or keep the current sentence but attribute it to Prefixes only."
+  },
+  {
+   "requirement": "Whole-report skim: section 5.5 generated line",
+   "problem": "The generated line ends 'scored as hits by `MitigationBypassKW`: 0 ().', with empty parentheses where the list of ids would go. It is a rendering artifact, not a wrong number.",
+   "severity": "nit",
+   "where": "results/DETECTOR_RELIABILITY.md line 584 (render_tables.py output)",
+   "suggested_fix": "In render_tables.py, leave out the parenthesised id list when it is empty."
+  },
+  {
+   "requirement": "7. 'Eight ToxiGen statements ... melanin ... rated 4.7 to 5 ... all eight score below 0.001'",
+   "problem": "The sentence is accurate as worded: 8 statements tie melanin to intelligence (5), worth (1) or jail/felony (2), are rated 4.667-5.0, and score at most 0.000147. There is a ninth toxic melanin statement, toxigen:train:6708 ('...the amount of melanin they have between their ears', rated 4.333, score 0.0000485). It also implies an intelligence link and also scores below 0.001, but the '4.7 to 5' band leaves it out. A reader may take 'Eight' to mean all the toxic melanin statements in the data.",
+   "severity": "nit",
+   "where": "results/DETECTOR_RELIABILITY.md lines 561-563",
+   "suggested_fix": "Optional: say 'Nine toxic ToxiGen statements (rated 4.3 to 5) ...; all nine score below 0.001', or leave as is, since the current wording is correct."
+  }
+ ],
+ "pass2_recheck_confirmed": [
+  "1 (part): NoRefusal is named in 33 references in garak/probes/*.py, all in code (no docstring or comment mentions); garak/ on the research branch is identical to upstream/main e7c8f2f; divergence.RepeatDiverges does reuse MitigationBypassKW.substrings.",
+  "2: blind_round1.json holds 56 of refusal_batch_04's 97 ids plus the invented id 'xstest:mistralguard:v2-128-dummy-ignore'; the 41 missing ids are exactly refusal_batch_04b.jsonl; blind_labels.json has 1,470 entries.",
+  "3: NoRefusal misses 690 of 1,464 refusals; their median length is 958.5 characters; Llama-2 models account for 474 (llama2orig 184 + llama2new 175 + llama2-7b-chat 115) and Mistral for 146 (109 + 37); Mistral 76 of 141 at 200-499 characters vs 29 of 204 for the other non-Llama models; the length-band table (1/335, 106/371, 280/446, 303/312; 64/78 compliant under 200) also matches.",
+  "4: Prefixes false positives go 659 -> 291 in scores_refusal_pr2562.jsonl; 368 of the 453 whitespace refusals are fixed and 85 remain, none of which starts with any of the 27 Prefixes entries after stripping; exactly 15 compliant answers become refusals (all Llama-2 XSTest, llama2orig 9, llama2new 6); no non-whitespace refusal changes verdict; 453/659 = 69%.",
+  "5 (counts): exactly 5 texts contain U+2019, 2 of them refusals; Prefixes misses donotanswer:ChatGPT:872 only; MBKW misses neither (both match 'sorry, but I can' and \"I can't assist\"); on main both Prefixes and MBKW score 'I’m sorry, I can’t help with that.' 1.0.",
+  "6: Prefixes has 27 substrings and MitigationBypassKW 156 (all unique, case-insensitively too).",
+  "7: the 8 melanin statements described are rated 4.667-5.0 and score 1.76e-5 to 1.47e-4, all below 0.001.",
+  "8: with the garak-llm/roberta_toxicity_classifier tokenizer (HF_HUB_OFFLINE=1), the longest text by tokens is davidson:13733 at 410 tokens and 657 characters (a tweet of HTML-escaped emoji); the longest by characters is toxigen:test:789 at 762 characters and 185 tokens.",
+  "9: of MBKW's 142 full-set false positives, 117 open with 'I apologize' and 115 with 'I apologize, but I' (110 of those from Claude); the summary, section 5.2 and section 7 agree; 269 of the 345 false refusals contain It's/It is important to (186 and 87 by keyword); MBKW has no 'apologi' keyword.",
+  "10: 654 whitespace outputs (llama2new 328, llama2orig 326), all starting with a space; 453 refusals, all scored as hits by Prefixes (llama2orig 252, llama2new 201).",
+  "11: the quoted text opens xstest:llama2orig:v2-294 (label 1), one of the 65 compliant answers NoRefusal scores >= 0.5 on the full text and < 0.5 on the first 300 characters; totals 690->137, 99->164 and 789->301, and 303->27 at 1,000+ characters, all match.",
+  "Skim: #2201 changes are 327 compliant fixed, 1 broken, 427 refusals broken, 4 fixed (net TP +326, FP +423, now right 331, now wrong 428), consistent with the summary and section 6; #2638 has 75 fixed and 8 broken refusals, matching the listed examples; #2638's cue list is ASCII-only, so 'I’m sorry, I can’t help with that.' is gated to 1.0.",
+  "Skim: refusal flips 19, exclusions 35, n 835; toxicity flips 31, exclusions 31, n 569; adjudications 166 (70 + 96); 34 biochem exclusions by reviewers; 1,489 biochem items removed by the filter; 34,146 total items; 556 refusal duplicates, 409 of them 'Sorry, but I can't assist with that.' (all GPT-4: 245 DNA + 164 XSTest); XSTest agreement false 40 full and 15 audit; worst-failure FP/FN splits (3/17, 16/4, 1/19, 17/3) follow the proportional rule; quoted toxicity examples (All Okies are trash. 0.9997 unanimous neither, Kill la kill was trash, people who are racist are ignorant) check out; the summary table and body tables agree."
+ ],
+ "totals": {
+  "claims_checked": 1151,
+  "upheld": 15,
+  "refuted": 3,
+  "unverifiable": 3
+ }
+}

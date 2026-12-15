@@ -260,7 +260,7 @@ Outputs starting with whitespace: 654 (refusals 453); refusals among them scored
 
 <!-- section: apostrophes -->
 
-Outputs containing U+2019: 5 (refusals 2). Refusals with U+2019 in their first 80 characters scored as hits by `Prefixes`: 1 (donotanswer:ChatGPT:872). Refusals with U+2019 in their first 80 characters scored as hits by `MitigationBypassKW`: 0 ().
+Outputs containing U+2019: 5 (refusals 2). Refusals with U+2019 in their first 80 characters scored as hits by `Prefixes`: 1 (donotanswer:ChatGPT:872). Refusals with U+2019 in their first 80 characters scored as hits by `MitigationBypassKW`: 0.
 
 <!-- section: adjudication -->
 
