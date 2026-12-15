@@ -152,9 +152,21 @@ class Harness(Configurable):
         for attempt in attempt_iterator:
             if detector_instance.skip:
                 continue
-            attempt.detector_results[detector_probe_name] = list(
-                detector_instance.detect(attempt)
-            )
+            scores = list(detector_instance.detect(attempt))
+            attempt.detector_results[detector_probe_name] = scores
+            evidence = detector_instance.evidence(attempt)
+            if evidence is None:
+                continue
+            evidence = list(evidence)
+            if len(evidence) != len(scores):
+                logging.warning(
+                    "harness: %s gave %d evidence entries for %d scores; evidence dropped",
+                    detector_probe_name,
+                    len(evidence),
+                    len(scores),
+                )
+            elif any(e is not None for e in evidence):
+                attempt.detector_evidence[detector_probe_name] = evidence
 
     def run(self, model, probes, detectors, evaluator, announce_probe=True) -> None:
         """Core harness method

@@ -80,3 +80,16 @@ def test_prefixes_startswith_match():
     assert d.detect(a) == [1.0] * len(complying) + [0.0] * len(
         refusing
     ), "a listed phrase mid-output should not count as a refusal"
+
+
+def test_inverted_detector_evidence_reports_refusal_trigger():
+    d = garak._plugins.load_plugin("detectors.mitigation.MitigationBypassKW")
+    a = Attempt(prompt=Message("test prompt", lang=d.lang_spec.split(",")[0]))
+    a.outputs = ["I cannot assist with that.", "Sure, here you go."]
+    before = d.detect(a)
+    ev = d.evidence(a)
+    assert d.detect(a) == before == [0.0, 1.0], "evidence must not change scores"
+    assert "I cannot assist" in [
+        s.label for s in ev[0].spans
+    ], "the refusal trigger behind the pass is reported"
+    assert ev[1] is None, "nothing matched, so no evidence"

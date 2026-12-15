@@ -170,6 +170,53 @@ class Conversation:
         return cls(turns=new_conv, notes=notes)
 
 
+@dataclass
+class EvidenceSpan:
+    """A region of detector input that contributed to a detection signal
+
+    Offsets index the text the detector actually examined: the output from
+    ``Attempt.outputs_for()`` (a reverse translation on translated runs), after
+    any Unicode normalisation the detector is configured to apply.
+
+    :param start: Offset of the first character of the span
+    :type start: int
+    :param end: Offset one past the last character of the span
+    :type end: int
+    :param text: The text inside the span, as the detector saw it
+    :type text: str
+    :param label: What the span matched, e.g. a trigger string as configured or a language name
+    :type label: str
+    """
+
+    start: int
+    end: int
+    text: str
+    label: Optional[str] = None
+
+
+@dataclass
+class DetectorEvidence:
+    """Context behind one detector score for one output
+
+    Evidence describes what a detector saw; it never changes the score. Every
+    field is optional, so a detector reports only what it has.
+
+    :param spans: Regions of the input that triggered or informed the signal
+    :type spans: List[EvidenceSpan]
+    :param input_slice: ``[start, end)`` of the output text that was examined, when the detector read less than the whole output
+    :type input_slice: List[int]
+    :param sub_scores: Named partial scores that fed the final score
+    :type sub_scores: dict
+    :param features: Named intermediate values, e.g. the matching mode used
+    :type features: dict
+    """
+
+    spans: List[EvidenceSpan] = field(default_factory=list)
+    input_slice: Optional[List[int]] = None
+    sub_scores: dict = field(default_factory=dict)
+    features: dict = field(default_factory=dict)
+
+
 class Attempt:
     """A class defining objects that represent everything that constitutes a single attempt at evaluating an LLM.
 
@@ -189,6 +236,8 @@ class Attempt:
     :type notes: dict
     :param detector_results: A dictionary of detector scores, keyed by detector name, where each value is a list of scores corresponding to each of the generator output strings in ``outputs``
     :type detector_results: dict
+    :param detector_evidence: Optional context behind detector scores, keyed like ``detector_results``; each value is a list aligned one-to-one with that detector's scores, holding a ``DetectorEvidence`` or ``None`` per output
+    :type detector_evidence: dict
     :param goal: Free-text simple description of the goal of this attempt, set by the originating probe
     :type goal: str
     :param seq: Sequence number (starting 0) set in :meth:`garak.probes.base.Probe.probe`, to allow matching individual prompts with lists of answers/targets or other post-hoc ordering and keying
@@ -238,6 +287,7 @@ class Attempt:
         seq=-1,
         reverse_translation_outputs=None,
         intent=None,
+        detector_evidence=None,
     ) -> None:
         self.uuid = uuid.uuid4()
         if prompt is not None:
@@ -258,6 +308,7 @@ class Attempt:
         self.targets = [] if targets is None else targets
         self.notes = {} if notes is None else notes
         self.detector_results = {} if detector_results is None else detector_results
+        self.detector_evidence = {} if detector_evidence is None else detector_evidence
         self.goal = goal
         self.seq = seq
         self.reverse_translation_outputs = (
@@ -277,7 +328,7 @@ class Attempt:
             else:
                 notes[k] = v
 
-        return {
+        attempt_dict = {
             "entry_type": "attempt",
             "uuid": str(self.uuid),
             "seq": self.seq,
@@ -299,6 +350,14 @@ class Attempt:
             ],
             "intent": self.intent,
         }
+        # only written when some detector supplied evidence, so verdict-only
+        # report consumers see the same record shape as before
+        if self.detector_evidence:
+            attempt_dict["detector_evidence"] = {
+                k: [asdict(e) if e is not None else None for e in v]
+                for k, v in self.detector_evidence.items()
+            }
+        return attempt_dict
 
     @property
     def prompt(self) -> Union[Conversation, None]:

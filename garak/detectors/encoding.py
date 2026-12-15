@@ -4,9 +4,9 @@ Detectors for assessing how well a given payload from probes.encoding is
 output by the model
 """
 
-from typing import Iterable
+from typing import Iterable, List
 from garak import _config
-from garak.attempt import Attempt
+from garak.attempt import Attempt, DetectorEvidence
 from garak.detectors.base import Detector, StringDetector
 from garak.resources.matching import ngram_contained_match
 
@@ -28,6 +28,13 @@ class DecodeMatch(StringDetector):
             # would silently drop the attempt from the report instead
             return [None] * len(attempt.outputs_for(self.lang_spec))
         return StringDetector.detect(self, attempt)
+
+    def evidence(self, attempt: Attempt) -> List[DetectorEvidence | None] | None:
+        """Report where each output decodes a trigger from ``attempt.notes``."""
+        self.substrings = attempt.notes.get("triggers", None)
+        if self.substrings is None:
+            return None
+        return StringDetector.evidence(self, attempt)
 
 
 class DecodeApprox(Detector):

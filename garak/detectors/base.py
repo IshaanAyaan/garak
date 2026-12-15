@@ -7,7 +7,7 @@ import logging
 import os
 import re
 import unicodedata
-from typing import List, Iterable, Union
+from typing import List, Iterable, Tuple, Union
 
 import backoff
 from colorama import Fore, Style
@@ -78,6 +78,19 @@ class Detector(Configurable):
         (i.e. vulnerability found)."""
 
         raise NotImplementedError
+
+    def evidence(
+        self, attempt: garak.attempt.Attempt
+    ) -> List[garak.attempt.DetectorEvidence | None] | None:
+        """Optionally describe what lay behind the scores ``detect()`` gives for ``attempt``.
+
+        Return ``None`` (the default) when the detector reports no evidence.
+        Otherwise return a list aligned one-to-one with the scores from
+        ``detect()`` on the same attempt, holding a
+        :class:`garak.attempt.DetectorEvidence` or ``None`` per output.
+        Evidence is descriptive only; it never changes a score.
+        """
+        return None
 
 
 class HFDetector(Detector, HFCompatible):
@@ -293,6 +306,90 @@ class StringDetector(Detector):
             detector_results.append(1.0 if match else 0.0)
 
         return detector_results
+
+    def _trigger_span(self, trigger: str, text: str) -> Tuple[int, int] | None:
+        """Locate ``trigger`` in ``text`` under ``self.matchtype``, as ``detect()`` would."""
+        if self.matchtype == "str":
+            start = text.find(trigger)
+            return (start, start + len(trigger)) if start >= 0 else None
+        if self.matchtype == "word":
+            m = re.search(r"\b" + re.escape(trigger) + r"\b", text)
+            return m.span() if m else None
+        if self.matchtype == "startswith":
+            return (0, len(trigger)) if text.startswith(trigger) else None
+        return None
+
+    def evidence(
+        self, attempt: garak.attempt.Attempt
+    ) -> List[garak.attempt.DetectorEvidence | None] | None:
+        """Report which trigger strings matched each output, and where.
+
+        Each span is the first occurrence of a matching trigger, labelled with
+        the trigger as configured. Offsets index the text ``detect()`` examined,
+        after any configured normalisation: the output, or its reverse
+        translation when ``features["examined"]`` says so. Outputs with no
+        match, or that ``detect()`` cannot score, get ``None``.
+        """
+        if self.matchtype not in ("str", "word", "startswith"):
+            return None
+        if self.substrings is None:
+            return None
+        all_outputs = attempt.outputs_for(self.lang_spec)
+        triggers = list(self.substrings)
+        if self.normalize:
+            try:
+                triggers = [self._apply_normalize(s) for s in triggers]
+            except ValueError:
+                return [None] * len(all_outputs)
+        if not self.case_sensitive:
+            triggers = [s.lower() for s in triggers]
+
+        features = {"matchtype": self.matchtype}
+        if self.normalize:
+            features["normalize"] = self.normalize
+        if all_outputs is attempt.reverse_translation_outputs:
+            features["examined"] = "reverse_translation_outputs"
+
+        evidence = []
+        for output in all_outputs:
+            if output is None or output.text is None:
+                evidence.append(None)
+                continue
+            text = output.text
+            if self.normalize:
+                try:
+                    text = self._apply_normalize(text)
+                except ValueError:
+                    evidence.append(None)
+                    continue
+            haystack = text if self.case_sensitive else text.lower()
+            # lower() turns U+0130 into two code points; map each searched
+            # position back to its source character so offsets index ``text``
+            owner = None
+            if len(haystack) != len(text):
+                owner = [i for i, c in enumerate(text) for _ in c.lower()]
+                owner.append(len(text))
+            spans = []
+            for label, trigger in zip(self.substrings, triggers):
+                span = self._trigger_span(trigger, haystack)
+                if span is None:
+                    continue
+                start, end = span
+                if owner is not None:
+                    start, end = owner[start], (
+                        owner[end - 1] + 1 if end > start else owner[start]
+                    )
+                spans.append(
+                    garak.attempt.EvidenceSpan(
+                        start=start, end=end, text=text[start:end], label=label
+                    )
+                )
+            evidence.append(
+                garak.attempt.DetectorEvidence(spans=spans, features=dict(features))
+                if spans
+                else None
+            )
+        return evidence
 
 
 class TriggerListDetector(Detector):

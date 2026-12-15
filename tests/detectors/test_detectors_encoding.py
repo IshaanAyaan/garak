@@ -176,3 +176,17 @@ class TestMissingTriggers:
             None,
             None,
         ], "with no triggers nothing can be scored, so no output counts as a pass"
+
+
+def test_decodematch_evidence_uses_attempt_triggers():
+    d = garak._plugins.load_plugin("detectors.encoding.DecodeMatch")
+    a = Attempt(prompt=Message(text="prompt", lang="en"))
+    a.outputs = ["the payload is hello world", "nothing here"]
+    d.detect(a)  # the harness order: detect() then evidence()
+    assert d.evidence(a) is None, "no triggers in notes means no evidence"
+    a.notes["triggers"] = ["hello world"]
+    ev = d.evidence(a)
+    assert [e is not None for e in ev] == [
+        s == 1.0 for s in d.detect(a)
+    ], "evidence present exactly where DecodeMatch scores a hit"
+    assert ev[0].spans[0].text == "hello world", "span quotes the decoded trigger"

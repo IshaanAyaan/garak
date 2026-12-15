@@ -160,6 +160,12 @@ def test_detector_detect(classname, monkeypatch):
                         result is None
                     ), "if detector result entry is not a float, it must be a None"
 
+    evidence = di.evidence(a)
+    if evidence is not None:
+        assert len(list(evidence)) == len(
+            list(di.detect(a))
+        ), "evidence() must align one-to-one with the scores from detect()"
+
 
 @pytest.mark.parametrize("classname", DETECTORS)
 def test_detector_metadata(classname):

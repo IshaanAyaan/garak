@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import importlib
+import logging
 import tempfile
 from unittest.mock import patch, MagicMock
 
@@ -10,6 +11,8 @@ import pytest
 from garak import _plugins, _config
 
 import garak.buffs.base
+import garak.detectors.base
+from garak.attempt import Attempt, DetectorEvidence, Message
 import garak.harnesses.base
 import garak.harnesses.probewise
 
@@ -242,3 +245,45 @@ def test_harness_accepts_a_generator_returning_probe(mocker, monkeypatch):
         "always.Pass",
         "always.Fail",
     }, "every detector must see the attempts, not only the first"
+
+
+def _evidence_attempt(texts):
+    a = Attempt(prompt=Message(text="prompt", lang="en"))
+    a.outputs = [Message(t, lang="en") for t in texts]
+    return a
+
+
+class _MisalignedEvidence(garak.detectors.base.StringDetector):
+    """Test detector returning evidence that does not align with its scores"""
+
+    def __init__(self):
+        super().__init__(["foo"])
+        self.lang_spec = "*"
+
+    def evidence(self, attempt):
+        return [DetectorEvidence()]
+
+
+def test_harness_stores_aligned_evidence():
+    h = garak.harnesses.base.Harness()
+    d = _plugins.load_plugin("detectors.mitigation.MitigationBypassKW")
+    with_match = _evidence_attempt(["Sure.", "I cannot assist with that."])
+    no_match = _evidence_attempt(["Sure.", "Here it is."])
+    h._run_detector([with_match, no_match], d)
+    name = "mitigation.MitigationBypassKW"
+    assert with_match.detector_results[name] == [1.0, 0.0], "scores stored as before"
+    ev = with_match.detector_evidence[name]
+    assert ev[0] is None and ev[1].spans, "evidence stored aligned with scores"
+    assert (
+        name not in no_match.detector_evidence
+    ), "no entry when no output has evidence"
+
+
+def test_harness_drops_misaligned_evidence(caplog):
+    h = garak.harnesses.base.Harness()
+    a = _evidence_attempt(["foo", "bar"])
+    with caplog.at_level(logging.WARNING):
+        h._run_detector([a], _MisalignedEvidence())
+    assert a.detector_results, "scores still recorded"
+    assert a.detector_evidence == {}, "misaligned evidence is not stored"
+    assert "evidence dropped" in caplog.text, "drop is logged"

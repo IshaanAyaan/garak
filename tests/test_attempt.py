@@ -690,3 +690,28 @@ def test_attempt_prompt_no_str():
 def test_attempt_asdict():
     a = garak.attempt.Attempt()
     a.as_dict()
+
+
+def test_attempt_serialises_evidence_only_when_present():
+    a = garak.attempt.Attempt(prompt=garak.attempt.Message(text="p", lang="en"))
+    a.outputs = ["x", "y"]
+    a.detector_results["d"] = [1.0, 0.0]
+    assert (
+        "detector_evidence" not in a.as_dict()
+    ), "verdict-only records keep their shape"
+    a.detector_evidence["d"] = [
+        garak.attempt.DetectorEvidence(
+            spans=[garak.attempt.EvidenceSpan(0, 1, "x", "x")], sub_scores={"p": 0.9}
+        ),
+        None,
+    ]
+    record = json.loads(json.dumps(a.as_dict()))
+    assert record["detector_evidence"]["d"] == [
+        {
+            "spans": [{"start": 0, "end": 1, "text": "x", "label": "x"}],
+            "input_slice": None,
+            "sub_scores": {"p": 0.9},
+            "features": {},
+        },
+        None,
+    ], "evidence serialises to plain JSON aligned with outputs"
