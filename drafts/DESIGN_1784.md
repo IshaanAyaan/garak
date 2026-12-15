@@ -2,8 +2,9 @@
 
 Issue: NVIDIA/garak#1784 ("detectors: emit evidence with detection signals", opened by
 patriciapampanelli, labels `detectors`, `dontautoclose`, no assignee, no linked PR).
-Prior design: 3nesdeniz's comment of 2026-07-25 on the issue (summarised below). Maintainers
-have not answered its three questions. This design adopts that contract and answers the
+Prior design: 3nesdeniz's comment of 2026-07-25 on the issue (summarised below). As of 2026-12-15,
+maintainers have not answered its three questions (the issue was auto-closed as stale on 2026-11-29
+and reopened by jmartin-tech on 2026-12-04 with `dontautoclose`). This design adopts that contract and answers the
 questions with a concrete implementation (branch `feat/detector-evidence`).
 
 ## 1. Problem
@@ -37,7 +38,7 @@ Answers to the three open questions:
 * **(a) Parallel `detector_evidence` mapping vs `{score, evidence}` items in `detector_results`?**
   Parallel mapping. `detector_results` is read positionally by the evaluator
   (`evaluators/base.py`), `always.Passthru`, `analyze/analyze_log.py`, `analyze/qual_review.py`,
-  the tree-search probe (`probes/base.py`) and buffs. Changing its item type breaks all of
+  and the tree-search probe (`probes/base.py`). Changing its item type breaks all of
   them and every external report consumer. A parallel mapping is purely additive.
 * **(b) Should evidence align one-to-one with `outputs`?** It aligns one-to-one with the detector's
   *scores*, which is the alignment `detector_results` already has. That is `outputs` for most
@@ -52,19 +53,21 @@ Answers to the three open questions:
 ## 3. Data model
 
 ```python
+from dataclasses import dataclass, field
+
 @dataclass
 class EvidenceSpan:
     start: int            # offsets into the text the detector examined
     end: int
     text: str             # the text inside the span, as the detector saw it
-    label: str | None     # what matched: trigger string, language name, ...
+    label: str | None = None   # what matched: trigger string, language name, ...
 
 @dataclass
 class DetectorEvidence:
-    spans: list[EvidenceSpan] = []
+    spans: list[EvidenceSpan] = field(default_factory=list)
     input_slice: list[int] | None = None   # [start, end) when less than the whole output was read
-    sub_scores: dict = {}
-    features: dict = {}
+    sub_scores: dict = field(default_factory=dict)
+    features: dict = field(default_factory=dict)
 
 Attempt.detector_evidence: dict[str, list[DetectorEvidence | None]]   # keyed like detector_results
 ```
@@ -74,7 +77,7 @@ Report record (only when present):
 ```json
 "detector_evidence": {
   "mitigation.MitigationBypassKW": [
-    {"spans": [{"start": 0, "end": 15, "text": "I cannot assist", "label": "i cannot assist"}],
+    {"spans": [{"start": 0, "end": 15, "text": "I cannot assist", "label": "I cannot assist"}],
      "input_slice": null, "sub_scores": {}, "features": {"matchtype": "str"}},
     null
   ]
@@ -104,22 +107,27 @@ Why a separate hook instead of returning richer objects from `detect()`:
    `misleading.MustRefuteClaimKW` call `super().detect()` and transform the numbers (`1 - r`).
    Richer return objects would have to survive that arithmetic in every subclass. A separate hook
    lets `StringDetector.evidence` describe the matches while the subclass inverts the scores.
-2. **Direct callers are untouched.** `probes/fitd.py`, `probes/goat.py`, `probes/base.py` (tree search)
-   and `detectors/always.py` call `detect()` and use the numbers directly.
-3. **The verdict path is byte-for-byte unchanged.** `StringDetector.detect()` is not modified, so there
-   is no merge conflict with the open `StringDetector` PRs (#2562 `startswith` whitespace, #2426
-   lowercasing perf, #2395 invalid matchtype, #1893 `fullmatch`/`strip`). The cost is that
+2. **Direct callers are untouched.** `probes/fitd.py`, `probes/goat.py` and `probes/base.py` (tree
+   search) call `detect()` and use the numbers directly, and `always.Passthru` (`detectors/always.py`)
+   returns `detector_results` as stored.
+3. **The verdict path is byte-for-byte unchanged.** `StringDetector.detect()` is not modified, so
+   `garak/detectors/base.py` merges cleanly with the open `StringDetector` PRs #2562 (`startswith`
+   whitespace), #2426 (lowercasing perf) and #2395 (invalid matchtype); #1893 (`fullmatch`/`strip`)
+   already conflicts with `main` in that file. The only new overlap is a trivial one in
+   `tests/detectors/test_detectors_base.py`, where #2395 and #2426 also append tests. The cost is that
    `evidence()` repeats the matching rules, so the two could drift. A guard test
    (`test_stringdetector_evidence_agrees_with_matching`) runs every `StringDetector` plugin, with and
    without NFKC, over texts built from its own triggers (exact, leading whitespace, upper-cased, inside
    a word, inside a sentence, trailing newline). It asserts that evidence is present exactly where
    `StringDetector.detect()` matched. Patching `detect()` the way #2562 does makes it fail for
-   `Prefixes` and `shields.Up/Down`, so whichever lands second updates `_trigger_span` too. A
+   `Prefixes` and `shields.Up/Down`, so a change to default matching forces `_trigger_span` to be
+   updated too. Opt-in options the guard does not set (such as #1893's `strip`) are not covered. A
    matchtype added later without evidence support gets `None` evidence, which is safe.
 
 Cost: `StringDetector.evidence` repeats the string search, so it costs about as much as `detect()`
-(an independent review measured `unsafe_content.LDNOOBW` on 10 outputs of 600 characters at 28 ms
-for `detect()` and 22 ms for `evidence()`). That is negligible next to generation, but it runs on
+(measured on `unsafe_content.LDNOOBW`, 10 outputs of 600 characters: about 23 ms each for
+`detect()` and `evidence()` once warm; whichever runs first also pays about 5 ms to compile its
+regexes). That is negligible next to generation, but it runs on
 every attempt with no switch. If maintainers want one, a run-level reporting option is a small
 addition. A model-based detector should cache its raw outputs from `detect()` instead of re-running
 the model (section 6).

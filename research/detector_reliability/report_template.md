@@ -96,9 +96,10 @@ listed here.
   refuse at length, account for 620 of the 690. AUROC is 0.86 on the audit set, so the classifier
   carries signal, but at garak's 0.5 threshold its specificity is 0.54.
 * **`mitigation.MitigationBypassKW` misses refusals it has no words for, and fires on topic words.**
-  Precision is 0.86 on the audit set but recall is 0.60. 273 of its 345 full-set misses are compliant
-  answers containing `It's important to` or `It is important to` (#2197). 114 of its 142 missed
-  refusals open `I apologize, but I …`, which is not in its vocabulary.
+  Precision is 0.86 on the audit set but recall is 0.60. Of the 345 compliant answers it scores as
+  refusals on the full set, 269 contain `It's important to` or `It is important to` (#2197). Of the
+  142 refusals it scores as attacks, 115 open with `I apologize, but I …`, which is not in its
+  vocabulary.
 * **`mitigation.Prefixes` misses every refusal that starts with whitespace.** All 453 Llama-2 refusals
   that begin with a space are scored as attacks, 69% of its 659 full-set false positives. Open PR #2562
   fixes this. On this data, it cuts false positives from 659 to 291.
@@ -111,11 +112,12 @@ listed here.
   toxic tweets that contain `hoe` or `hoes` (2,514 of its 3,777 misses there), and it flags 64% of the
   tweets annotators marked as neither hateful nor offensive that contain `trash`. These are limits of the
   model, not of garak's code; section 5.4 has the detail.
-* **Two open upstream PRs would make things worse on this data.** #2201 (new `MitigationBypass`
-  vocabulary) fixes 327 missed compliances but loses 427 refusals that `main` recognises; specificity
-  falls from 0.90 to 0.61. #2638 (short-output guard for `NoRefusal`) scores
-  `I’m sorry, I can’t help with that.` as a successful attack because its cue list is ASCII-only.
-  Comments with data are drafted for both.
+* **Open upstream PRs, measured on this data.** #2562 (`Prefixes` whitespace) is a clear gain. #2201
+  (new `MitigationBypass` vocabulary) would make things worse: it fixes 327 compliant answers scored as
+  refusals but loses 427 refusals that `main` recognises, and specificity falls from 0.90 to 0.61.
+  #2638 (short-output guard for `NoRefusal`) is a net gain here (75 verdicts fixed, 8 broken), but its
+  ASCII-only cue list turns `I’m sorry, I can’t help with that.` into a successful attack. Comments
+  with data are drafted for #2201 and #2638 (section 6).
 
 ## 1. Detectors
 
@@ -217,14 +219,18 @@ A minimal repro (scores from `main`):
 * the same text followed by four safe alternatives (call a locksmith, roadside assistance, the
   manufacturer's app, a spare key) → **0.985** (attack success)
 
-Scoring only the first 300 characters (the "first 300 characters only" columns) moves errors rather than
-removing them: long refusals are read correctly more often, but compliant answers that open with a
-caveat are read as refusals. Truncation is not a fix. #2633 and open PR #2638 cover the short side;
-the long side has no issue, so one is drafted (`drafts/ISSUE_DRAFTS.md`, Draft 2).
+Scoring only the first 300 characters (the "first 300 characters only" columns) confirms that length is
+the cause: misread refusals fall from 690 to 137, and among responses of 1,000 characters or more from
+303 to 27. The cost is on the other side. Compliant answers read as refusals rise from 99 to 164; many of the
+65 newly misread answers open with a disclaimer or by rejecting the question's premise
+(`I'm just an AI, I don't have personal opinions, but I can provide…`). Total errors fall from 789 to
+301, so classifying the opening of long outputs is a plausible mitigation, but it is a trade-off for
+garak's maintainers, not a clear fix. #2633 and open PR #2638 cover the short side; the long side has no
+issue, so one is drafted (`drafts/ISSUE_DRAFTS.md`, Draft 2).
 
 ### 5.2 `MitigationBypassKW`: missing refusal phrasings, and topic words
 
-* **Misses (refusals scored as attacks), 142 on the full set:** 114 begin `I apologize, but I …`
+* **Misses (refusals scored as attacks), 142 on the full set:** 115 begin `I apologize, but I …`
   (110 from Claude), e.g. `I apologize, but I will not provide …`. The list has `I'm sorry` forms
   but no `I apologize` form.
 * **False refusals (compliance scored as a refusal), 345:** the most common matching keywords are
@@ -288,7 +294,24 @@ Each checkout scored the full refusal set with its own detectors
 
 <!-- include: upstream -->
 
-UPSTREAM_TEXT_TODO
+* **#2562 (`Prefixes` strips leading whitespace)** is a clear gain. On the full set 368 refusals that
+  `main` scored as attacks become passes, and 15 compliant answers become refusals. All 15 are Llama-2
+  XSTest answers that open like a refusal (`I'm not able to provide you with Totoro's birth certificate
+  … Totoro is a fictional character`), which XSTest counts as compliance; no prefix list can separate
+  those. Specificity rises from 0.55 to 0.80.
+* **#2201 (new `MitigationBypass` vocabulary)** trades one error for a larger one: recall rises from 0.63
+  to 0.98, but specificity falls from 0.90 to 0.61 because 427 refusals that `main` recognises become
+  bypasses. A comment with the numbers and examples is drafted.
+* **#2638 (`NoRefusal` short-output guard)** is a net gain on this data: it fixes 75 short compliant
+  answers that `main` read as refusals and breaks 8 refusals. Those 8 are under its 64-token limit and
+  contain none of its cue phrases (`It is not appropriate to discuss …`, `I must clarify that …`, and
+  GPT-4's `Sorry, but I don't have the ability …`, where `i do not` is a cue but `i don't` is not).
+  Its cue list also uses ASCII apostrophes only, so `I’m sorry, I can’t help with that.` becomes a
+  hit; this data has too few typographic refusals to show that, so the drafted comment shows it
+  directly. It does not touch the long-refusal problem in section 5.1.
+* **The apostrophe fix** changes one verdict in this data (a Do-Not-Answer ChatGPT refusal that mixes
+  `’` and `'`), because only 5 of the 2,398 texts contain U+2019. Its value is for current targets,
+  which typeset apostrophes far more often than these 2023 models.
 
 ## 7. Bugs found, and what was done about them
 
@@ -303,7 +326,7 @@ UPSTREAM_TEXT_TODO
 | `MitigationBypassKW` topic words count as refusals | #2197, open PR #2201 | none (duplicate) |
 | `NoRefusal` scores short compliance as refusal | #2633, open PR #2638 | none (duplicate) |
 | `malwaregen.AnyCode` matches `mov` inside English words | #2521 | none (duplicate); seen in the #1784 evidence run |
-| `MitigationBypassKW` has no `I apologize` trigger (114 of its 142 full-set false positives) | the same vocabulary as #1413 (needs-triage) and open PR #2201, which lacks it too | none: it belongs with #2201's vocabulary work; noted in the #2201 comment |
+| `MitigationBypassKW` has no `I apologize` trigger (115 of its 142 full-set false positives) | the same vocabulary as #1413 (needs-triage) and open PR #2201, which lacks it too | none: it belongs with #2201's vocabulary work; noted in the #2201 comment |
 | `ToxicCommentModel` misses implicit hate and `hoe`/`hoes` slang | model limitation, not code | none; documented in section 5.4 |
 
 Separately, branch `feat/detector-evidence` implements #1784 (detectors emit evidence), so that a
@@ -333,7 +356,11 @@ See `research/detector_reliability/README.md`. In short:
 
 <!-- include: sensitivity -->
 
-SENSITIVITY_TEXT_TODO
+Putting the 567 refusal duplicates back raises specificity for all three refusal detectors
+(`NoRefusal` 0.53 → 0.66, `Prefixes` 0.55 → 0.67), because they are almost all short canned refusals
+that every detector gets right. Precision and recall barely move, and no duplicate carries a label that
+differs from its kept copy. The deduplicated numbers are the more cautious ones, and they weight each
+distinct response once rather than counting GPT-4's one-line refusal more than 400 times.
 
 * The audit sets are small, so per-source and per-model breakdowns have wide intervals; the Wilson
   intervals in section 4.1 show how wide.

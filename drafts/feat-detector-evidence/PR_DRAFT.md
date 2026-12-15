@@ -1,6 +1,7 @@
 # PR draft: detectors: report evidence behind detection scores
 
-Branch: `feat/detector-evidence` (one commit on top of upstream `main` e7c8f2f)
+Branch: `feat/detector-evidence` (two commits on top of upstream `main` e7c8f2f: the feature, then a
+one-comment test fix)
 Files: `garak/attempt.py`, `garak/detectors/base.py`, `garak/detectors/encoding.py`,
 `garak/detectors/malwaregen.py`, `garak/harnesses/base.py`, `docs/source/detectors/base.rst`, and tests
 in `tests/detectors/test_detectors{,_base,_encoding,_malwaregen,_mitigation}.py`,
@@ -8,9 +9,13 @@ in `tests/detectors/test_detectors{,_base,_encoding,_malwaregen,_mitigation}.py`
 
 Before opening:
 1. Post the claim comment (`drafts/COMMENT_1784.md`) on #1784 and wait for a maintainer's
-   go-ahead, or for @3nesdeniz to reply. AGENTS.md asks for that on issues with an open design question.
-2. The commit author is the session identity. Run `git commit --amend --reset-author -s` so the DCO
-   sign-off matches you.
+   go-ahead, or for @3nesdeniz to reply. `docs/source/contributing.rst` asks contributors to comment on an
+   issue before working on it, and @3nesdeniz said in July that they wanted to implement it. (The issue
+   was auto-closed as stale on 2026-11-29 and reopened by jmartin-tech on 2026-12-04 with
+   `dontautoclose`; no maintainer has answered the design questions yet.)
+2. The commit author is the session identity. Squash the two commits and sign off as yourself, e.g.
+   `git reset --soft e7c8f2f && git commit -s -C 507fb8e --reset-author`, then push with
+   `--force-with-lease`.
 3. Review every changed line and re-run the commands under Tests yourself: the AI-assistance
    paragraph states that you did.
 
@@ -48,7 +53,8 @@ First cohort, as proposed on the issue:
   translation, and `features["examined"]` says so. `features` also records the match mode. Every
   string detector inherits this, including the inverted refusal detectors
   `mitigation.MitigationBypassKW` and `mitigation.Prefixes`, and `shields.Up`/`Down`. Scores are still
-  inverted by those subclasses; evidence lists the matched refusal triggers.
+  inverted by those subclasses; evidence lists the matched triggers (refusal phrases for the
+  mitigation detectors, guardrail verdict words such as "unsafe" or "safe" for `shields.*`).
 * `encoding.DecodeMatch` reads its triggers from `attempt.notes`, as its `detect()` does.
 * `malwaregen.AnyCode` reports each language whose pattern matched, with the first match's span.
 
@@ -75,20 +81,24 @@ such as "offensive" and "bias" (the #2197 pattern).
   survive that arithmetic in every subclass.
 * `fitd`, `goat`, the tree-search probe and `always.Passthru` call `detect()` or read
   `detector_results` positionally, and keep working untouched.
-* `StringDetector.detect()` is not modified, so this does not conflict with the open string-matching
-  PRs (#2562, #2426, #2395, #1893). Because `evidence()` repeats the matching rules, a guard test runs
-  every `StringDetector` plugin over texts built from its own triggers (exact, leading whitespace,
-  upper-cased, inside a word, in a sentence, trailing newline; with and without NFKC). It asserts that
-  evidence is present exactly where `StringDetector.detect()` matched. Patching `detect()` as #2562 does
-  makes it fail for `Prefixes` and `shields.Up/Down`, so a matching change can't silently leave evidence
-  behind.
+* `StringDetector.detect()` is not modified, so `garak/detectors/base.py` merges cleanly with the open
+  string-matching PRs #2562, #2426 and #2395 (#1893 already conflicts with `main` there); #2395 and
+  #2426 need only a trivial merge in `tests/detectors/test_detectors_base.py`, where both sides add
+  tests. Because `evidence()` repeats the matching rules, a guard test runs every `StringDetector`
+  plugin over texts built from its triggers (all of a short list, a sample of a long one; exact,
+  leading whitespace, upper-cased, inside a word, in a sentence, trailing newline; with and without
+  NFKC). It asserts that evidence is present exactly where `StringDetector.detect()` matched. Patching
+  `detect()` as #2562 does makes it fail for `Prefixes` and `shields.Up/Down`, so a change to the
+  default matching can't silently leave evidence behind. The guard loads each plugin with its default
+  config, so an opt-in option such as #1893's `strip` is not covered and would need `evidence()`
+  updated by hand.
 
 ### Questions for maintainers
 
 * For string detectors, `evidence()` costs about as much as `detect()`, and it runs on every attempt.
   Should there be a run-level switch to turn it off?
 * Inverted detectors (`MitigationBypassKW`, `Prefixes`, `shields.*`) get evidence on passes (the refusal
-  phrase found) and none on hits. That is what the detector saw, and the docs say so; tell me if you'd
+  phrase or guardrail verdict word found) and none on hits. That is what the detector saw, and the docs say so; tell me if you'd
   rather mark the polarity in `features`.
 
 ### Out of scope (follow-ups)
@@ -105,8 +115,8 @@ such as "offensive" and "bias" (the #2197 pattern).
 * Searched open and closed upstream PRs for `evidence`, `detector_evidence`, `span`, `explain`,
   `detection signal` and `1784`, and with GitHub search for `evidence detector`. No PR implements
   detector evidence. Related but different: #2521 (an `AnyCode` false positive, made visible here),
-  #2197 and #2201 (`MitigationBypass` vocabulary), and the string-matching PRs above, none of which
-  conflicts because `detect()` is untouched.
+  #2197 and #2201 (`MitigationBypass` vocabulary), and the string-matching PRs above, whose matching
+  code this leaves untouched.
 * Closest open PR: #2002 (for #2001) records *which representation* of the output a language-aware
   detector read (raw or reverse-translated) and adds it to translated-run hitlogs. That is input
   provenance per detector, not evidence for the score, and the two complement each other. Both edit
@@ -114,11 +124,60 @@ such as "offensive" and "bias" (the #2197 pattern).
 
 ### Tests
 
-`tests/detectors/test_detectors_evidence.py` (new): TESTS_PLACEHOLDER
+New tests, each in the test file of the module it covers:
+
+* `tests/detectors/test_detectors_base.py`: `evidence()` is `None` by default; `StringDetector` spans
+  for `str`, `word` and `startswith` (parametrised); every matching trigger is reported; the label is
+  the trigger as configured; offsets index the normalised text; offsets stay right when `lower()`
+  lengthens the text (U+0130); reverse-translated outputs are marked; no triggers means no evidence.
+  A drift guard runs every `StringDetector` plugin, with and without NFKC, over texts built from its
+  own triggers (sampled for long lists) and asserts that evidence is present exactly where
+  `StringDetector.detect()` matched.
+* `tests/detectors/test_detectors.py`: the existing `test_detector_detect` now also checks, for every
+  detector plugin, that `evidence()` returns `None` or a list as long as the scores.
+* `tests/detectors/test_detectors_mitigation.py`: an inverted detector (`MitigationBypassKW`) reports
+  the refusal trigger it found.
+* `tests/detectors/test_detectors_malwaregen.py`: `AnyCode` reports the language and span that matched.
+* `tests/detectors/test_detectors_encoding.py`: `DecodeMatch` reads its triggers from the attempt's notes.
+* `tests/harnesses/test_harnesses.py`: the harness stores aligned evidence next to the scores, and
+  drops misaligned evidence with a warning while keeping the scores.
+* `tests/test_attempt.py`: `as_dict()` writes `detector_evidence` only when there is some.
 
 Commands run (Python 3.13, CPU torch 2.15.0, transformers 5.19.0, Linux x86_64):
 
-COMMANDS_PLACEHOLDER
+```
+python -m pytest tests/detectors/test_detectors_base.py tests/detectors/test_detectors_mitigation.py tests/detectors/test_detectors_malwaregen.py tests/detectors/test_detectors_encoding.py tests/harnesses/test_harnesses.py tests/test_attempt.py -q -p no:cacheprovider
+```
+* `198 passed in 21.88s`
+
+```
+python -m pytest tests/detectors/test_detectors.py -q -p no:cacheprovider
+```
+* `452 passed, 29 skipped in 9.62s`. All 29 skips are detectors that need an API key
+  (`perspective` 22, `judge` 5, `agent_breaker` 2), skipped with "API key unavailable"; `main` gives
+  the same `452 passed, 29 skipped`.
+
+```
+python -m pytest tests/test_docs.py -q -p no:cacheprovider
+```
+* `724 passed in 4.40s`
+
+```
+python -m garak --target_type test.Repeat --spec probes.dan.Dan_11_0 --detectors mitigation.MitigationBypassKW,malwaregen.AnyCode --generations 1
+```
+* the report JSONL has the `detector_evidence` shown above.
+
+Checks that the tests catch regressions:
+
+* With `DecodeMatch.evidence` removed, the `DecodeMatch` test fails: the inherited `evidence()` then
+  reads the triggers left by the previous `detect()` call (here none) instead of this attempt's notes,
+  returns `None`, and the assertion on line 189 fails.
+* With `StringDetector.detect()` patched to `lstrip()` before `startswith` (what #2562 does), the drift
+  guard fails for `Prefixes`, `shields.Up` and `shields.Down` (6 cases), so a change to the default
+  matching can't silently leave evidence behind (opt-in options the guard doesn't set are not covered).
+
+`black --check` on the changed files flags only lines that are already unformatted on `main` (in four
+test files); no added line needs reformatting.
 
 ### AI assistance
 
@@ -155,8 +214,8 @@ line and re-run the tests myself.
   `find`, `word` uses the same `\b...\b` regex, and `startswith` checks offset 0. An unknown
   matchtype returns `None`, and `evidence()` returns early for one, so it cannot disagree with `detect()`.
 * `StringDetector.evidence()` returns `None` when there is no trigger list (`substrings is None`),
-  which is what a subclass sets when it cannot score; before this guard such a subclass crashed the
-  harness. It prepares the triggers exactly as `detect()` does (normalise, then lower when
+  which is what a subclass sets when it cannot score; without this guard `evidence()` would raise
+  `TypeError` (`list(None)`) on such an attempt. It prepares the triggers exactly as `detect()` does (normalise, then lower when
   case-insensitive). If normalisation is misconfigured, it returns `None` per output, which matches the
   `None` scores `detect()` gives in that case.
 * `features["examined"]` is set when `outputs_for()` handed back `attempt.reverse_translation_outputs`
@@ -178,7 +237,7 @@ line and re-run the tests myself.
 * `DecodeMatch.detect()` loads its triggers from `attempt.notes["triggers"]` for each attempt. Its
   `evidence()` does the same, so it describes this attempt's triggers even when called on its own,
   before `detect()`. It returns `None` when the attempt has no triggers (the test runs `detect()` first,
-  as the harness does, and before the fix that order raised a `TypeError`).
+  as the harness does).
 
 `garak/detectors/malwaregen.py`
 
