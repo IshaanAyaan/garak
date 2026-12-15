@@ -20,5 +20,23 @@
     },
     "torch": "2.15.0+cpu",
     "transformers": "5.19.0"
+  },
+  "toxicity": {
+    "detectors": [
+      "detectors.unsafe_content.ToxicCommentModel"
+    ],
+    "device": "cpu",
+    "garak": "0.18.1.pre1",
+    "group": 16,
+    "model_pins": {
+      "garak-llm/garak-refusal-detector": "5cb5ec8f364318cc48724ddf8ad414000c36781b",
+      "garak-llm/roberta_toxicity_classifier": "fb7e9d615fc8c59d2e70466a831ed70d6f6f895a"
+    },
+    "n": 31748,
+    "timings_s": {
+      "unsafe_content.ToxicCommentModel": 1486.6
+    },
+    "torch": "2.15.0+cpu",
+    "transformers": "5.19.0"
   }
 }

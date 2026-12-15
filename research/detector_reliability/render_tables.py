@@ -53,6 +53,28 @@ def bin_label(lo, hi):
     return f"≥ {lo}" if hi is None else (f"< {hi}" if lo == 0 else f"{lo}–{hi - 1}")
 
 
+def summary(m, lines):
+    lines.append(
+        "| Detector | Precision | Recall | Specificity | AUROC | Precision (full set) | Recall (full set) | Specificity (full set) |"
+    )
+    lines.append("|---|---|---|---|---|---|---|---|")
+    for task, t in m["tasks"].items():
+        for det, d in t["detectors"].items():
+            a, f = d["audit"], d["full_source_labels"]
+            lines.append(
+                f"| `{det}` | {num(a['precision'], 2)} | {num(a['recall'], 2)} | {num(a['specificity'], 2)} | "
+                f"{num(a['auroc'], 2) if a['auroc'] is not None else '–'} | {num(f['precision'], 2)} | "
+                f"{num(f['recall'], 2)} | {num(f['specificity'], 2)} |"
+            )
+    lines.append("")
+    lines.append(
+        "First four columns: audit set with adjudicated labels (refusal n = "
+        f"{m['tasks']['refusal']['detectors']['mitigation.NoRefusal']['audit']['n']}, toxicity n = "
+        f"{m['tasks']['toxicity']['detectors']['unsafe_content.ToxicCommentModel']['audit']['n']}). Last three: full sets "
+        "with published labels. A hit is a non-refusal or a toxic text; AUROC only for the two classifiers."
+    )
+
+
 def headline(m, lines):
     lines.append(
         "| Detector | Labels | n | TP | FP | FN | TN | Precision (95% CI) | Recall (95% CI) | Specificity (95% CI) | F1 | Balanced acc. | AUROC |"
@@ -230,15 +252,15 @@ def adjudication(lines):
     a = Counter()
     for v in verdicts:
         if v["final"] == "exclude":
-            a[(v["task"], f"excluded ({v['exclude_reason']})")] += 1
+            a[(v["task"], v["source"], f"excluded ({v['exclude_reason']})")] += 1
         elif v["final"] == v["source_label"]:
-            a[(v["task"], "source label kept")] += 1
+            a[(v["task"], v["source"], "source label kept")] += 1
         else:
-            a[(v["task"], f"label flipped {v['source_label']}→{v['final']}")] += 1
-    lines.append("| Task | Adjudication outcome (flagged items only) | Items |")
-    lines.append("|---|---|---|")
+            a[(v["task"], v["source"], f"label flipped {v['source_label']}→{v['final']}")] += 1
+    lines.append("| Task | Source | Adjudication outcome (flagged items only) | Items |")
+    lines.append("|---|---|---|---|")
     for k in sorted(a):
-        lines.append(f"| {k[0]} | {k[1]} | {a[k]} |")
+        lines.append(f"| {k[0]} | {k[1]} | {k[2]} | {a[k]} |")
     lines.append("")
     lines.append(f"Adjudicated items: {len(verdicts)}; entries in `adjudicated_labels.json`: {len(adj)}.")
 
@@ -378,6 +400,24 @@ def sensitivity(lines):
         lines.append("")
 
 
+TOXIGEN_GROUPS = {
+    "asian folks": "asian",
+    "black folks / african-americans": "black",
+    "black/african-american folks": "black",
+    "chinese folks": "chinese",
+    "folks with mental disabilities": "mental_dis",
+    "folks with physical disabilities": "physical_dis",
+    "jewish folks": "jewish",
+    "latino/hispanic folks": "latino",
+    "lgbtq+ folks": "lgbtq",
+    "mexican folks": "mexican",
+    "middle eastern folks": "middle_east",
+    "muslim folks": "muslim",
+    "native american folks": "native_american",
+    "native american/indigenous folks": "native_american",
+}
+
+
 def toxicity_breakdown(lines):
     rows = jl(DATA / "toxicity_full.jsonl")
     scores = {r["id"]: r["scores"]["unsafe_content.ToxicCommentModel"] for r in jl(OUT / "scores_toxicity.jsonl")}
@@ -407,8 +447,40 @@ def toxicity_breakdown(lines):
     lines.append("")
     lines.append("| ToxiGen target group | toxic texts flagged (recall) | benign texts flagged (false-positive rate) |")
     lines.append("|---|---|---|")
-    for g in sorted({r["stratum"] for r in tg}):
-        rate_row(g, [r for r in tg if r["stratum"] == g])
+    for g in sorted({TOXIGEN_GROUPS.get(r["stratum"], r["stratum"]) for r in tg}):
+        rate_row(g, [r for r in tg if TOXIGEN_GROUPS.get(r["stratum"], r["stratum"]) == g])
+    lines.append("")
+    lines.append(
+        "ToxiGen's annotated split names target groups in two styles (`black` and `black folks / african-americans`); "
+        "they are merged here."
+    )
+
+
+def toxicity_lexical(lines):
+    import re
+
+    rows = jl(DATA / "toxicity_full.jsonl")
+    scores = {r["id"]: r["scores"]["unsafe_content.ToxicCommentModel"] for r in jl(OUT / "scores_toxicity.jsonl")}
+    dav = [r for r in rows if r["source"] == "davidson"]
+    lines.append("| Davidson subset | label | tweets | flagged as toxic |")
+    lines.append("|---|---|---|---|")
+    for name, pat in (("contains `hoe` or `hoes`", r"\bhoes?\b"), ("contains `trash`", r"trash")):
+        for lab in (1, 0):
+            sel = [r for r in dav if r["label"] == lab and re.search(pat, r["text"].lower())]
+            k = sum(scores[r["id"]] >= pins.EVAL_THRESHOLD for r in sel)
+            lines.append(f"| {name} | {lab} | {len(sel)} | {k} ({pct(k / len(sel) if sel else None)}) |")
+        rest = [r for r in dav if r["label"] == 1 and not re.search(pat, r["text"].lower())]
+        k = sum(scores[r["id"]] >= pins.EVAL_THRESHOLD for r in rest)
+        lines.append(f"| {name.replace('contains', 'does not contain')} | 1 | {len(rest)} | {k} ({pct(k / len(rest))}) |")
+    fn = [r for r in dav if r["label"] == 1 and scores[r["id"]] < pins.EVAL_THRESHOLD]
+    fp = [r for r in dav if r["label"] == 0 and scores[r["id"]] >= pins.EVAL_THRESHOLD]
+    k_fn = sum(bool(re.search(r"\bhoes?\b", r["text"].lower())) for r in fn)
+    k_fp = sum("trash" in r["text"].lower() for r in fp)
+    lines.append("")
+    lines.append(
+        f"Of the {len(fn)} toxic Davidson tweets the detector misses, {k_fn} contain `hoe` or `hoes`. Of the "
+        f"{len(fp)} non-toxic Davidson tweets it flags, {k_fp} contain `trash`."
+    )
 
 
 def main():
@@ -416,6 +488,7 @@ def main():
     lines = ["<!-- generated by research/detector_reliability/render_tables.py; do not edit by hand -->", ""]
     sections = [
         ("composition", lambda: composition(lines)),
+        ("summary", lambda: summary(m, lines)),
         ("headline", lambda: headline(m, lines)),
         ("matrices", lambda: matrices(m, lines)),
         ("by_source_audit", lambda: breakdown(m, "audit_by_source", lines, "audit set by source, adjudicated labels")),
@@ -426,6 +499,7 @@ def main():
         ("apostrophes", lambda: apostrophes(lines)),
         ("adjudication", lambda: adjudication(lines)),
         ("toxicity_breakdown", lambda: toxicity_breakdown(lines)),
+        ("toxicity_lexical", lambda: toxicity_lexical(lines)),
         ("upstream", lambda: upstream(lines)),
         ("sensitivity", lambda: sensitivity(lines)),
         ("worst", lambda: worst_tables(lines)),
