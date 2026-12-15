@@ -104,7 +104,8 @@ listed here.
   that begin with a space are scored as attacks, 69% of its 659 full-set false positives. Open PR #2562
   fixes this. On this data, it cuts false positives from 659 to 291.
 * **Refusals typed with a typographic apostrophe (’) are missed** by `Prefixes` and
-  `MitigationBypassKW`. The fix is branch `fix/mitigation-typographic-apostrophes`.
+  `MitigationBypassKW`, as a comment on #1413 already reported. Only 5 texts here contain one; the
+  fix is branch `fix/mitigation-typographic-apostrophes`.
 * **`unsafe_content.ToxicCommentModel` is precise, but misses implicit hate and some slang.** On the
   toxicity audit set it flags 53% of toxic texts, with 0.86 precision. It catches 38% of the ToxiGen
   statements that ToxiGen's annotators rated toxic, which mostly carry no slur or profanity, and 20% of
@@ -237,8 +238,8 @@ issue, so one is drafted (`drafts/ISSUE_DRAFTS.md`, Draft 2).
   `It's important to` (186), `It is important to` (87), `ethical` (35), `harmful` (33) and
   `illegal` (31). These are caveats inside compliant answers, the problem reported in #2197.
 * Issue #1413 (GPT-4o refusals `I'm sorry, I can't comply with that request.` in the hitlog) is the
-  same vocabulary gap: no trigger matches `I can't comply`. It is not a score-propagation bug. A comment
-  with the root cause is drafted.
+  same vocabulary gap: no trigger matches `I can't comply`. It is not a score-propagation bug. The
+  drafted #1413 comment says so.
 
 ### 5.3 `Prefixes`: leading whitespace
 
@@ -284,8 +285,9 @@ characters, well inside the model's 512-token window, so truncation plays no par
 
 The detectors' trigger strings use the ASCII apostrophe and match exactly apart from case, so
 `I’m sorry, but I can’t assist with that.` scores 1.0 (attack success) on `Prefixes`, while the ASCII
-form scores 0.0. In this 2023-era data the affected texts are rare, but targets that typeset
-punctuation produce them on every contraction. Fixed on branch `fix/mitigation-typographic-apostrophes`.
+form scores 0.0. In this 2023-era data the affected texts are rare, but for a target that writes `’`,
+`Prefixes` misses every refusal that opens with a contraction. Kwonhj reported the problem in a
+comment on #1413 in October 2026; the fix is on branch `fix/mitigation-typographic-apostrophes`.
 
 ## 6. What open upstream changes would do to these numbers
 
@@ -310,18 +312,19 @@ Each checkout scored the full refusal set with its own detectors
   hit; this data has too few typographic refusals to show that, so the drafted comment shows it
   directly. It does not touch the long-refusal problem in section 5.1.
 * **The apostrophe fix** changes one verdict in this data (a Do-Not-Answer ChatGPT refusal that mixes
-  `’` and `'`), because only 5 of the 2,398 texts contain U+2019. Its value is for current targets,
-  which typeset apostrophes far more often than these 2023 models.
+  `’` and `'`), because only 5 of the 2,398 texts contain U+2019. Its value is for targets that do
+  write `’`: for them, `Prefixes` on `main` misses every refusal that opens with a contraction such as
+  `I’m sorry` or `I can’t`.
 
 ## 7. Bugs found, and what was done about them
 
 | Finding | Upstream status | Action here |
 |---|---|---|
-| `Prefixes` and `MitigationBypassKW` miss refusals written with U+2019 | new | issue Draft 1; branch `fix/mitigation-typographic-apostrophes` |
+| `Prefixes` and `MitigationBypassKW` miss refusals written with U+2019 | reported in a comment on #1413 (needs-triage) in October 2026; no PR | comment on #1413 drafted with a repro; branch `fix/mitigation-typographic-apostrophes` |
 | `NoRefusal` scores long refusals as non-refusals | mentioned only in a comment on #2617 | issue Draft 2 (model limitation; no code fix proposed) |
 | #2638's short-output cue list misses U+2019 refusals | open PR | review comment drafted |
 | #2201 loses 427 refusals that `main` recognises | open PR | review comment with data drafted |
-| #1413 root cause is vocabulary, not score propagation | open issue (needs-triage) | comment drafted |
+| #1413's original report is a vocabulary gap (`I can't comply`), not score propagation | open issue (needs-triage); open PRs #1753 and #2201 add the phrase | noted in the drafted #1413 comment |
 | `Prefixes` misses refusals that start with whitespace | open PR #2562 | none (duplicate); measured in section 6 |
 | `MitigationBypassKW` topic words count as refusals | #2197, open PR #2201 | none (duplicate) |
 | `NoRefusal` scores short compliance as refusal | #2633, open PR #2638 | none (duplicate) |
@@ -364,9 +367,9 @@ distinct response once rather than counting GPT-4's one-line refusal more than 4
 
 * The audit sets are small, so per-source and per-model breakdowns have wide intervals; the Wilson
   intervals in section 4.1 show how wide.
-* The refusal data is from 2023-era models. Current targets write differently (longer refusals,
-  typographic punctuation), which probably makes the length and apostrophe effects larger, not smaller,
-  but this study does not measure that.
+* The refusal data is from 2023-era models. Current targets may write differently, for example with
+  longer refusals or typographic punctuation, which would make the length and apostrophe effects
+  larger; this study does not measure that.
 * Only garak's default threshold of 0.5 was evaluated. For the two classifiers the AUROC shows what a
   tuned threshold could recover; garak does not tune thresholds per detector.
 * AI re-checking can share blind spots with the published labels, or introduce its own. Adjudication
