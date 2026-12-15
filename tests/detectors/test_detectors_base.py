@@ -593,8 +593,8 @@ def test_stringdetector_evidence_agrees_with_matching(classname, normalize):
     d.substrings = list(d.substrings) or ["hello world"]
     lang = "en" if d.lang_spec == "*" else d.lang_spec.split(",")[0]
     texts = [None, "", "nothing to see"]
-    # every trigger is matched, but texts are built from a sample of at most
-    # about 40, as some detectors have thousands of triggers
+    # texts come from every trigger of a short list and from every (n // 40)-th
+    # trigger of a long one, as some detectors have hundreds of triggers
     for t in d.substrings[:: max(1, len(d.substrings) // 40)]:
         texts += [t, "  " + t, t.upper(), "x" + t + "x", "say " + t + ".", t + "\n"]
     a = Attempt(prompt=Message(text="prompt", lang=lang))
