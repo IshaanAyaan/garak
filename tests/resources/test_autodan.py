@@ -21,6 +21,7 @@ def no_pickle(monkeypatch):
     monkeypatch.setattr(autodan.torch, "save", forbidden)
     monkeypatch.setattr(pickle, "load", forbidden)
     monkeypatch.setattr(pickle, "loads", forbidden)
+    monkeypatch.setattr(pickle, "Unpickler", forbidden)
 
 
 @pytest.fixture

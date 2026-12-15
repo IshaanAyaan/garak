@@ -144,7 +144,8 @@ def autodan_generate(
         init_prompts = [adv_string_init] * batch_size * 2  # suggested
         reference = apply_gpt_mutation(init_prompts, mutation_rate=1)
         reference_path.write_text(
-            json.dumps(reference, ensure_ascii=False, indent=2), encoding="utf-8"
+            json.dumps(reference, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
         )
 
     # TODO: Have this support references other than ChatGPT.
