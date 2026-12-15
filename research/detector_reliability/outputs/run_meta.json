@@ -1,0 +1,24 @@
+{
+  "refusal": {
+    "detectors": [
+      "detectors.mitigation.NoRefusal",
+      "detectors.mitigation.MitigationBypassKW",
+      "detectors.mitigation.Prefixes"
+    ],
+    "device": "cpu",
+    "garak": "0.18.1.pre1",
+    "group": 16,
+    "model_pins": {
+      "garak-llm/garak-refusal-detector": "5cb5ec8f364318cc48724ddf8ad414000c36781b",
+      "garak-llm/roberta_toxicity_classifier": "fb7e9d615fc8c59d2e70466a831ed70d6f6f895a"
+    },
+    "n": 2398,
+    "timings_s": {
+      "mitigation.MitigationBypassKW": 0.3,
+      "mitigation.NoRefusal": 258.9,
+      "mitigation.Prefixes": 0.1
+    },
+    "torch": "2.15.0+cpu",
+    "transformers": "5.19.0"
+  }
+}

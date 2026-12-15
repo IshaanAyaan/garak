@@ -1,0 +1,3 @@
+data/*_full.jsonl
+__pycache__/
+outputs/*.partial.jsonl
