@@ -1,5 +1,8 @@
 # Drafts index (nothing here has been posted; you post, sign off and open PRs)
 
+To have a local agent re-check all of this and rebuild each branch as one commit signed off by you,
+with no Claude metadata, use [LOCAL_REVIEW_PROMPT.md](LOCAL_REVIEW_PROMPT.md).
+
 Every branch below is pushed to the fork. Each is based on upstream `main` e7c8f2f and carries
 `Co-authored-by: Claude` and no `Signed-off-by`. Before opening a PR, make the branch one commit
 authored and signed off by you, then `git push --force-with-lease`. For a one-commit branch use
